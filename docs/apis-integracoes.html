@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Inventário de APIs próprias e integrações externas do Delivery TCC.">
+  <title>APIs e integrações | Delivery TCC</title>
+  <link rel="stylesheet" href="./documentacao.css">
+  <script src="./documentacao.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Navegação da documentação">
+    <a class="brand" href="./index.html">Delivery TCC<small>Documentação do sistema</small></a>
+    <div class="nav-label">Visão do produto</div>
+    <nav>
+      <a href="./index.html">Início e escopo</a>
+      <a href="./funcionalidades.html">Funcionalidades</a>
+      <a href="./fluxos-regras.html">Fluxos e regras</a>
+    </nav>
+    <div class="nav-label">Referência técnica</div>
+    <nav>
+      <a href="./documentacao-tecnica.html">Arquitetura e código</a>
+      <a href="./apis-integracoes.html">APIs e integrações</a>
+      <a href="./curls.html">Requisições HTTP / cURL</a>
+      <a href="./banco-de-dados.html">Banco de dados</a>
+      <a href="./instalacao-configuracao.html">Instalação e manutenção</a>
+    </nav>
+    <p class="sidebar-note">Referência derivada do código e da configuração presentes neste repositório.</p>
+  </aside>
+  <div class="site">
+    <header class="topbar">
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Abrir menu">Menu</button>
+      <span class="topbar-label">Referência técnica</span>
+      <span class="topbar-meta">APIs e integrações</span>
+    </header>
+    <div class="page-layout">
+      <main>
+        <p class="eyebrow">Contratos HTTP</p>
+        <h1>APIs e integrações</h1>
+        <p class="lead">Inventário das rotas próprias e das chamadas a serviços externos encontradas no código do projeto. Payloads abaixo são descritos no limite do que está visível na implementação.</p>
+
+        <h2>Convenções da API própria</h2>
+        <ul>
+          <li>As rotas registradas em <code>backend/routes/api.php</code> recebem prefixo <code>/api</code>; os paths nas tabelas desta página são relativos a esse prefixo.</li>
+          <li>Resposta de erro, validação e status específicos dependem do controller; parâmetros variáveis são indicados entre chaves.</li>
+          <li>O painel usa <code>Authorization: Bearer &lt;adminToken&gt;</code> nas chamadas protegidas. O cliente do motoboy usa <code>Authorization: Bearer &lt;motoboyToken&gt;</code>.</li>
+          <li>Os clients enviam <code>Accept: application/json</code>; pedidos JSON enviam <code>Content-Type: application/json</code>. Upload de imagem usa <code>FormData</code> e method spoofing em uma operação.</li>
+          <li>O proxy Vite de desenvolvimento encaminha <code>/api</code> para Laravel em <code>localhost:8000</code>. Consulte <a href="./instalacao-configuracao.html">configuração</a> para as URLs base.</li>
+        </ul>
+
+        <h2>Rotas próprias — autenticação</h2>
+        <p>As três rotas de entrada são limitadas a cinco requisições por minuto. As demais exigem o middleware <code>auth.api</code>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Método e path</th><th>Controller / ação</th><th>Auth / limite</th><th>Uso</th></tr></thead>
+            <tbody>
+              <tr><td><code>POST /auth/login</code></td><td><code>AuthController@login</code></td><td>Público · 5/min</td><td>Login do painel.</td></tr>
+              <tr><td><code>POST /auth/login-motoboy</code></td><td><code>loginMotoboy</code></td><td>Público · 5/min</td><td>Login de motoboy.</td></tr>
+              <tr><td><code>POST /auth/parear</code></td><td><code>parear</code></td><td>Público · 5/min</td><td>Pareamento com código.</td></tr>
+              <tr><td><code>POST /auth/logout</code></td><td><code>logout</code></td><td><code>auth.api</code></td><td>Encerra token.</td></tr>
+              <tr><td><code>GET /auth/me</code></td><td><code>me</code></td><td><code>auth.api</code></td><td>Retorna o usuário autenticado.</td></tr>
+              <tr><td><code>POST /auth/activity</code></td><td><code>activity</code></td><td><code>auth.api</code></td><td>Registra atividade do painel.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Rotas próprias — administração operacional</h2>
+        <p>Este grupo usa <code>auth.api</code> e papéis <code>admin, gerente, atendente</code> (grupo em <code>routes/api.php:37–73</code>).</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Método e path</th><th>Controller / ação</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /admin/dashboard</code></td><td><code>AdminDashboardController@index</code></td></tr>
+              <tr><td><code>GET /admin/orders</code>, <code>POST /admin/orders</code>, <code>GET /admin/orders/{orderId}</code></td><td><code>AdminOrderController@index|store|show</code></td></tr>
+              <tr><td><code>PATCH /admin/orders/{orderId}/status</code>, <code>POST /admin/orders/{orderId}/send-to-kitchen</code></td><td><code>updateStatus|sendToKitchen</code></td></tr>
+              <tr><td><code>GET /admin/motoboys/{entregadorId}/entregas</code></td><td><code>FechamentoCaixaController@entregas</code></td></tr>
+              <tr><td><code>GET /admin/comandas/pendentes</code>; <code>POST /admin/comandas/{id}/confirmar-pagamento</code>; <code>POST /admin/comandas/{id}/cancelar</code></td><td><code>ComandaController@pendentes|confirmarPagamento|cancelar</code></td></tr>
+              <tr><td><code>GET /admin/mesas/fila-espera</code>; <code>POST /admin/mesas/fila-espera</code>; <code>DELETE /admin/mesas/fila-espera/{id}</code></td><td><code>AdminMesaController@listarFilaEspera|adicionarNaFilaEspera|removerDaFilaEspera</code></td></tr>
+              <tr><td><code>GET /admin/mesas/inativas</code>; <code>POST /admin/mesas</code>; <code>PATCH /admin/mesas/{id}/desativar</code>; <code>PATCH /admin/mesas/{id}/reativar</code>; <code>GET /admin/mesas/{id}</code>; <code>POST /admin/mesas/{id}/liberar</code></td><td><code>AdminMesaController@listarInativas|criar|desativar|reativar|show|liberar</code></td></tr>
+              <tr><td><code>GET /admin/categorias</code>; <code>GET /admin/produtos</code></td><td><code>AdminProdutoController@listarCategorias|listarProdutos</code></td></tr>
+              <tr><td><code>GET /admin/whatsapp/status</code>; <code>PUT /admin/whatsapp/configuracoes-mensagens</code>; <code>POST /admin/whatsapp/instancia</code>; <code>GET /admin/whatsapp/qrcode</code></td><td><code>AdminWhatsAppController@status|atualizarConfiguracoesMensagens|criarInstancia|qrcode</code></td></tr>
+              <tr><td><code>POST /admin/whatsapp/desconectar</code>; <code>POST /admin/whatsapp/reconectar</code>; <code>GET /admin/whatsapp/conversas</code>; <code>GET /admin/whatsapp/conversas/{telefone}/mensagens</code>; <code>POST /admin/whatsapp/conversas/{telefone}/mensagens</code></td><td><code>AdminWhatsAppController@desconectar|reconectar|conversas|mensagens|enviarMensagem</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Rotas próprias — administração e gestão</h2>
+        <p>Este grupo também usa <code>auth.api</code>, mas exige papel <code>admin</code> ou <code>gerente</code> (grupo em <code>routes/api.php:75–132</code>).</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Método e path</th><th>Controller / ação</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /admin/growth</code>; <code>GET /admin/customers</code>; <code>PATCH /admin/customers/{id}</code>; <code>DELETE /admin/customers/{id}</code>; <code>GET /admin/customers/{id}/audit</code></td><td>Handlers declarados como <code>crescimento</code>, <code>clientes</code>, <code>atualizarCliente</code>, <code>excluirCliente</code> e <code>auditoria</code>; controller/import em <a href="../backend/routes/api.php">routes/api.php:76–80</a>.</td></tr>
+              <tr><td><code>GET /admin/relatorios/export</code></td><td><code>AdminDashboardController@exportarRelatorio</code></td></tr>
+              <tr><td><code>GET /admin/users</code>; <code>POST /admin/users/create</code>; <code>PATCH /admin/users/{userId}</code>; <code>DELETE /admin/users/{userId}</code>; <code>POST /admin/users/{userId}/gerar-codigo-pareamento</code></td><td><code>AdminUserController@index|store|update|destroy|gerarCodigoPareamento</code></td></tr>
+              <tr><td><code>GET /admin/motoboys/fechamento</code>; <code>POST /admin/motoboys/{entregadorId}/fechamento/pagar</code></td><td><code>FechamentoCaixaController@index|pagar</code></td></tr>
+              <tr><td><code>GET /admin/empresa</code>; <code>PATCH /admin/empresa</code></td><td><code>EmpresaController@show|update</code></td></tr>
+              <tr><td><code>GET|POST /admin/ingredientes</code>; <code>PATCH /admin/ingredientes/{id}</code>; <code>POST /admin/estoque/movimento</code>; <code>GET /admin/estoque/previsao</code></td><td><code>AdminEstoqueController@listarIngredientes|criarIngrediente|atualizarIngrediente|registrarMovimentoAvulso|previsaoEstoque</code></td></tr>
+              <tr><td><code>GET|POST /admin/compras</code>; <code>GET /admin/compras/{id}</code>; <code>GET /admin/financeiro/resumo</code></td><td><code>AdminEstoqueController@listarCompras|registrarCompra|mostrarCompra|resumoFinanceiro</code></td></tr>
+              <tr><td><code>PATCH /admin/financeiro/checklist</code></td><td><code>AdminDashboardController@atualizarChecklist</code></td></tr>
+              <tr><td><code>POST /admin/categorias</code>; <code>PATCH /admin/categorias/{id}</code></td><td><code>AdminProdutoController@criarCategoria|atualizarCategoria</code></td></tr>
+              <tr><td><code>POST /admin/produtos</code>; <code>PATCH /admin/produtos/{id}</code>; <code>DELETE /admin/produtos/{id}</code></td><td><code>AdminProdutoController@criarProduto|atualizarProduto|excluirProduto</code></td></tr>
+              <tr><td><code>GET|PUT /admin/produtos/{id}/receita</code></td><td><code>AdminProdutoController@mostrarReceita|salvarReceita</code></td></tr>
+              <tr><td><code>GET|PUT /admin/produtos/{id}/fiscal</code>; <code>GET|PUT /admin/fiscal/configuracao</code></td><td><code>AdminFiscalController@produto|salvarProduto|configuracao|salvarConfiguracao</code></td></tr>
+              <tr><td><code>GET|PUT /admin/fiscal/xml-editor</code>; <code>GET|POST /admin/fiscal/documentos</code>; <code>GET /admin/fiscal/documentos/{id}</code></td><td><code>AdminFiscalController@mostrarXmlEditor|salvarXmlEditor|listar|criarRascunho|mostrar</code></td></tr>
+              <tr><td><code>GET /admin/fiscal/documentos/{id}/xml-rascunho</code>; <code>POST /admin/fiscal/documentos/{id}/xml-rascunho/gerar</code>; <code>PUT /admin/fiscal/documentos/{id}/xml-rascunho</code></td><td><code>AdminFiscalController@mostrarXmlRascunho|gerarXmlRascunho|salvarXmlRascunho</code></td></tr>
+              <tr><td><code>GET /admin/promocoes</code>; <code>POST /admin/promocoes</code>; <code>PATCH /admin/promocoes/{id}</code></td><td><code>AdminPromocaoController@index|store|update</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">As rotas de gestão de cliente são agrupadas no controller identificado na declaração efetiva; consulte <a href="../backend/routes/api.php">backend/routes/api.php:75–132</a> para o import e mapeamento exatos.</p>
+
+        <h2>Rotas públicas e webhooks recebidos</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Método e path</th><th>Controller / ação</th><th>Proteção declarada / observação</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /mesa/{token}</code>; <code>POST /mesa/{token}/ocupar</code>; <code>POST /mesa/{token}/identificar</code>; <code>POST /mesa/{token}/pedidos</code>; <code>POST /mesa/{token}/fechar</code></td><td><code>MesaSessionController@show|ocupar|identificar|pedido|fechar</code></td><td>Público; 10/min para identificar e 30/min para pedido.</td></tr>
+              <tr><td><code>POST /pedir/precificar</code>; <code>GET /pedir/</code>; <code>POST /pedir/</code></td><td><code>PedidoOnlineController@precificar|cardapio|store</code></td><td>Público; 30/min precificação e 5/min criação.</td></tr>
+              <tr><td><code>GET /pedir/status/{codigoQr}</code>; <code>POST /pedir/status/{codigoQr}/avaliacao</code>; <code>POST /pedir/status/{codigoQr}/push/inscrever</code></td><td><code>PedidoOnlineController@status|avaliar|inscreverPush</code></td><td>Público; 60/min status e 5/min para avaliação/inscrição.</td></tr>
+              <tr><td><code>POST /presencial/pedidos</code></td><td><code>PedidoPresencialController@store</code></td><td>Sem middleware explícito na declaração.</td></tr>
+              <tr><td><code>POST /asaas/webhook</code></td><td><code>AsaasWebhookController@handle</code></td><td>Sem middleware Laravel explícito; valida header de segredo no controller.</td></tr>
+              <tr><td><code>POST /webhooks/evolution</code></td><td><code>EvolutionWebhookController@handle</code></td><td>Sem middleware Laravel; valida <code>apikey</code> do payload contra instância.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Rotas próprias — aplicativo motoboy</h2>
+        <p>O grupo aplica <code>auth.api</code> e papéis <code>admin, gerente, atendente, entregador</code> (<code>routes/api.php:156–165</code>).</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Método e path</th><th>Controller / ação</th><th>Payload/uso cliente</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /motoboy/pedidos/scan/{codigoQr}</code></td><td><code>PedidoScanController@scan</code></td><td>QR é enviado no path; resultado confirma bipagem.</td></tr>
+              <tr><td><code>GET /motoboy/rotas/ativa</code></td><td><code>RotaController@ativa</code></td><td>Retorna rota ativa; cliente trata 404 como rota vazia.</td></tr>
+              <tr><td><code>PATCH /motoboy/rotas/{rotaId}/reordenar</code></td><td><code>RotaController@reordenar</code></td><td>JSON com <code>ordem</code>.</td></tr>
+              <tr><td><code>PATCH /motoboy/entregas/{entrega}/iniciar</code></td><td><code>EntregaController@iniciar</code></td><td>JSON vazio; início da entrega.</td></tr>
+              <tr><td><code>PATCH /motoboy/entregas/{entrega}/concluir</code></td><td><code>EntregaController@concluir</code></td><td><code>{codigo_confirmacao: string|null}</code>.</td></tr>
+              <tr><td><code>GET /motoboy/entregas/historico?periodo=…</code></td><td><code>HistoricoController@index</code></td><td>Período enviado como query pelo cliente.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Contrato observado nos clientes web</h2>
+        <p>As chamadas abaixo são feitas com <code>fetch</code> pelo navegador. As páginas de operações e o inventário de rotas acima cobrem os outros endpoints administrativos. Respostas JSON são consumidas pelo cliente; exportação de relatório é lida como arquivo (blob).</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Cliente / chamada</th><th>Header, query ou body observado</th><th>Tratamento de resposta</th><th>Fonte</th></tr></thead>
+            <tbody>
+              <tr><td>Painel: <code>POST /auth/login</code></td><td>JSON <code>{email, password}</code>.</td><td>Em sucesso guarda token/usuário; erros de credenciais alimentam a interface.</td><td><code>frontend/src/App.jsx:329–362</code></td></tr>
+              <tr><td>Painel: operações administrativas</td><td>Bearer <code>adminToken</code>; JSON em POST/PATCH/PUT quando há payload; upload de produto usa <code>FormData</code> e <code>_method=PATCH</code>.</td><td>Interpreta JSON de dados/mensagem; polling de pedidos/dashboard/mesas usa os endpoints listados.</td><td><code>frontend/src/App.jsx:499–1654</code></td></tr>
+              <tr><td>Painel: <code>GET /admin/relatorios/export</code></td><td>Bearer; filtros em query; repete parâmetros <code>columns[]</code> para colunas selecionadas.</td><td>Lê resposta como blob e baixa arquivo; nome usa <code>Content-Disposition</code> ou padrão CSV.</td><td><code>frontend/src/App.jsx:1513–1540</code></td></tr>
+              <tr><td>Cardápio: <code>GET /pedir</code></td><td><code>Accept: application/json</code>; sem Bearer. Timeout 10 s; polling 15 s pausado quando aba oculta.</td><td>Carrega catálogo/estado público.</td><td><code>frontend/src/pages_delivery/CardapioPublico.jsx:188–217</code></td></tr>
+              <tr><td>Cardápio: <code>POST /pedir/precificar</code></td><td>JSON <code>{coupon_code?, items}</code>; debounce 250 ms e cancelamento da consulta anterior.</td><td>Consome cotação/erro.</td><td><code>frontend/src/hooks/usePromotionQuote.js:20–44</code></td></tr>
+              <tr><td>Cardápio: <code>POST /pedir</code></td><td>JSON com dados do cliente/entrega, pagamento, cupom, observação e itens; inclui <code>Idempotency-Key</code> e <code>Accept</code>. Timeout 60 s.</td><td>Interpreta JSON de sucesso/erro e persiste pedido ativo/rascunho no navegador.</td><td><code>frontend/src/pages_delivery/CardapioPublico.jsx:427–476</code></td></tr>
+              <tr><td>Cardápio: <code>GET /pedir/status/{codigoQr}</code></td><td>Query <code>include_pix_data=1|0</code>; timeout 10 s; polling.</td><td>Atualiza status e dados associados à cobrança quando solicitados.</td><td><code>CardapioPublico.jsx:226–246</code></td></tr>
+              <tr><td>Avaliação/push do pedido</td><td><code>POST .../avaliacao</code> JSON <code>{nota, comentario?}</code>; <code>POST .../push/inscrever</code> recebe <code>subscription.toJSON()</code>.</td><td>Avaliação exibe erro/sucesso; falha de push não interrompe a tela.</td><td><code>CardapioPublico.jsx:515–562</code></td></tr>
+              <tr><td>Mesa: identificação e pedido</td><td><code>POST /mesa/{token}/identificar</code> JSON <code>{nome}</code>; pedido envia <code>{session_token, coupon_code?, items}</code>.</td><td>401 de pedido invalida sessão local; sucesso limpa carrinho e recarrega mesa.</td><td><code>frontend/src/pages_delivery/MesaPublica.jsx:198–300</code></td></tr>
+              <tr><td>Mesa: fechar/ocupar</td><td><code>POST /mesa/{token}/fechar</code> JSON <code>{forma_pagamento}</code>; ocupar abre mesa; <code>GET /mesa/{token}</code> atualiza estado por polling.</td><td>Após fechar, lê resposta JSON e atualiza estado da mesa.</td><td><code>MesaPublica.jsx:132–167, 304–313</code></td></tr>
+              <tr><td>Pedido presencial</td><td><code>POST /presencial/pedidos</code> envia <code>{nome, telefone, payment_method, note, coupon_code?, items}</code>; fluxo de mesa envia <code>{session_token, coupon_code?, items}</code>.</td><td>JSON usado para apresentar sucesso ou erro; sessão 401 da mesa é removida.</td><td><code>frontend/src/pages_delivery/CardapioPresencial/CardapioPresencial.jsx:208–248</code></td></tr>
+              <tr><td>Motoboy: autenticação</td><td><code>POST /auth/parear</code> com <code>{codigo}</code> e <code>POST /auth/login-motoboy</code> com <code>{email,password}</code>, ambos sem Bearer.</td><td>Token/usuário iniciam a sessão no app.</td><td><code>motoboy/src/api.js:58–62</code></td></tr>
+              <tr><td>Motoboy: API protegida</td><td>Wrapper envia Bearer e <code>Accept: application/json</code>; JSON e <code>Content-Type</code> quando body existe. Iniciar usa <code>{}</code>; reordenar <code>{ordem}</code>; concluir <code>{codigo_confirmacao: string|null}</code>.</td><td>Erro HTTP vira <code>ApiError</code>; 401 apaga token; rota ativa 404 vira rota vazia.</td><td><code>motoboy/src/api.js:25–71</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Os paths dinâmicos usados pelo frontend para fiscal e mesas foram conferidos contra <code>routes/api.php</code>; todos os paths efetivamente alcançados pelos call sites correspondem a rotas declaradas. O wrapper fiscal prefixa paths com <code>/admin/</code>; o wrapper de mesas prefixa <code>/admin/mesas</code>. Fonte: <code>frontend/src/App.jsx:1032–1054, 1408–1434</code> e componentes <code>FiscalContabil.jsx</code>, <code>FiscalProduto.jsx</code>, <code>FiscalXmlRascunho.jsx</code>, <code>Mesas.jsx</code>.</p>
+        <p>Parâmetros de consulta observados nos call sites incluem <code>/admin/growth?inicio=…&amp;fim=…</code>; clientes com <code>por_pagina=25</code>, <code>page</code> e <code>busca</code> opcional; previsão de estoque com <code>dias</code>/<code>prazo_compra</code>; resumo financeiro com <code>meses=6</code>; exportação com filtros e <code>columns[]</code> repetido; status público com <code>include_pix_data=1|0</code>; e histórico motoboy com <code>periodo</code>. Os parâmetros são query string; a resposta é JSON, exceto exportação CSV/arquivo.</p>
+
+        <h2>Integração: Asaas</h2>
+        <p><strong>Objetivo:</strong> clientes e cobranças de pedidos online, incluindo PIX e checkout de cartão. O adapter fica em <a href="../backend/app/Servicos/AsaasService.php">backend/app/Servicos/AsaasService.php:20–124</a>; o controller escolhe o fluxo em <a href="../backend/app/Http/Controladores/Api/PedidosOnline/PedidoOnlineController.php">PedidoOnlineController.php:348–450</a>.</p>
+        <ul>
+          <li><strong>Base URL e autenticação:</strong> <code>ASAAS_ENV=production</code> escolhe <code>https://api.asaas.com/v3</code>; demais ambientes usam <code>https://api-sandbox.asaas.com/v3</code>. Header <code>access_token</code> recebe <code>ASAAS_API_KEY</code>; também envia <code>User-Agent: RestauranteTcc/1.0</code> e <code>Accept: application/json</code>. <code>ASAAS_CA_BUNDLE</code> pode fornecer CA para verificação TLS.</li>
+          <li><strong>Timeout:</strong> conexão 3 s e total 8 s. Chamadas escritas com <code>throw()</code> convertem status HTTP de erro em exceção; algumas consultas GET tentam até três vezes em falha de conexão/servidor, com espera crescente.</li>
+          <li><strong>Requests:</strong> <code>POST /customers</code> envia <code>name</code>, <code>mobilePhone</code>, <code>cpfCnpj</code> (somente dígitos) e <code>externalReference</code>; adiciona <code>email</code> quando informado e endereço como <code>address</code>, <code>addressNumber</code> (padrão <code>S/N</code>), <code>postalCode</code> (somente dígitos), <code>city</code> e <code>state</code>. <code>POST /payments</code> para PIX envia <code>customer</code>, <code>billingType: PIX</code>, <code>value</code>, <code>dueDate</code>, <code>description</code> e <code>externalReference</code>. Também consulta <code>GET /payments/{id}/pixQrCode</code>, <code>GET /payments?externalReference=…&amp;limit=10</code> e cria cartão via <code>POST /checkouts</code> com cliente, tipo de cobrança/cartão, referência, callback e itens.</li>
+          <li><strong>Resposta consumida:</strong> customer e payment usam campo <code>id</code>; QR PIX usa <code>encodedImage</code>, <code>payload</code> e <code>expirationDate</code>; checkout usa <code>link</code>. Recuperação de pagamento lê <code>data[]</code>, <code>externalReference</code> e <code>status</code>. Ausência de ID necessário gera exceção de valor inesperado.</li>
+          <li><strong>Falhas:</strong> erros HTTP 4xx, exceto 429, sem transação Asaas associada cancelam pedido ainda pendente e marcam pagamento recusado (422). Falha de conexão/outros casos tratados pelo fluxo de recuperação deixam pedido para reconciliação (202). O webhook localiza pagamento por transação ou referência e atualiza estado em transação.</li>
+        </ul>
+        <p>O checkout cartão envia <code>billingTypes: [CREDIT_CARD]</code>, <code>chargeTypes: [DETACHED]</code>, <code>callback: {successUrl, cancelUrl, autoRedirect}</code> e <code>items: [{name, description, quantity, value}]</code>. Os URLs de sucesso/cancelamento vêm ambos de <code>services.asaas.success_url</code>.</p>
+        <p><strong>Webhook:</strong> <code>POST /api/asaas/webhook</code>. O controller exige <code>asaas-access-token</code>, extrai evento e ID de pagamento; credencial inválida → 401, dados obrigatórios ausentes → 422, pagamento não localizado → 503 e evento não mapeado é reconhecido com <code>{"received":true}</code>. Os eventos reconhecidos incluem recebimento/confirmação, vencimento/deleção, estorno e recusa. Evidência: <a href="../backend/app/Http/Controladores/Api/Webhook/AsaasWebhookController.php">AsaasWebhookController.php:15–121</a>.</p>
+
+        <h2>Integração: Geocodificação Nominatim / OpenStreetMap</h2>
+        <p><strong>Objetivo:</strong> converter endereço/CEP de entrega em coordenadas para cálculo da taxa e seleção de entregas. Implementação em <a href="../backend/app/Servicos/GeocodingService.php">backend/app/Servicos/GeocodingService.php:20–112</a>.</p>
+        <ul>
+          <li><strong>Request:</strong> <code>GET https://nominatim.openstreetmap.org/search</code>. Se rua e cidade estão disponíveis, envia <code>street</code>, <code>city</code>, <code>state</code>, <code>country=Brazil</code>, <code>format=json</code> e <code>limit=1</code>. Na tentativa por CEP, envia <code>postalcode</code> limpo (oito dígitos), país, formato e limite.</li>
+          <li><strong>Headers:</strong> <code>User-Agent: RestauranteModeloTCC/1.0 (uso academico)</code>; timeout de 5 s.</li>
+          <li><strong>Resposta:</strong> requer resposta HTTP OK; lê primeiro elemento <code>[0].lat</code> e <code>[0].lon</code> e converte em floats. Ausência de coordenada, resposta não OK ou exceção é registrada e retorna <code>null</code>.</li>
+          <li><strong>Controle de chamadas:</strong> no máximo duas tentativas e espera para cumprir intervalo mínimo de 1,1 s.</li>
+        </ul>
+
+        <h2>Integração: Google Directions no backend</h2>
+        <p><strong>Objetivo:</strong> ordenar paradas da rota de entregas. Em <a href="../backend/app/Servicos/RotaInteligenteService.php">backend/app/Servicos/RotaInteligenteService.php:116–160</a>, a URL fixa é <code>GET https://maps.googleapis.com/maps/api/directions/json</code>. <code>origin</code> e <code>destination</code> usam coordenadas da empresa; <code>waypoints</code> é <code>optimize:true|</code> seguido por coordenadas de destinos separadas por <code>|</code>. A chave vem de <code>GOOGLE_MAPS_API_KEY</code>. O código chama <code>throw()-&gt;json()</code> e lê somente <code>routes[0].waypoint_order</code>; resposta ausente/inadequada lança erro, registra warning e aciona fallback local por vizinho mais próximo.</p>
+
+        <h2>Integração: Evolution API / WhatsApp</h2>
+        <p><strong>Objetivo:</strong> administrar instância WhatsApp por empresa, receber eventos e enviar mensagens. O cliente HTTP próprio é <a href="../backend/app/Servicos/WhatsApp/EvolutionApiService.php">EvolutionApiService.php:38–149</a>; o serviço de domínio cria a instância em <a href="../backend/app/Servicos/WhatsApp/WhatsAppService.php">WhatsAppService.php:212–224</a>.</p>
+        <ul>
+          <li><strong>Base URL:</strong> <code>services.evolution.base_url</code> vem de <code>EVOLUTION_API_URL</code> (padrão <code>http://localhost:8080</code>); chave em <code>EVOLUTION_API_KEY</code>. Webhook pode vir de <code>EVOLUTION_WEBHOOK_URL</code>. Todas as chamadas usam header <code>apikey</code> e timeout de 15 s.</li>
+          <li><strong>Erros:</strong> respostas 4xx/5xx são convertidas em exceção e registradas; respostas lidas como JSON.</li>
+          <li><strong>Chamadas:</strong> <code>POST /instance/create</code>; <code>GET /instance/connect/{instance}</code>; <code>GET /instance/connectionState/{instance}</code>; <code>GET /instance/fetchInstances?instanceName=…</code>; <code>POST /instance/restart/{instance}</code>; <code>DELETE /instance/logout/{instance}</code>; <code>DELETE /instance/delete/{instance}</code>; <code>POST /message/sendText/{instance}</code>; <code>POST /webhook/set/{instance}</code>. Os endpoints relativos usam a base configurada.</li>
+          <li><strong>Payload visível:</strong> criação usa <code>{instanceName, qrcode: true, integration: "WHATSAPP-BAILEYS"}</code>; quando há webhook acrescenta <code>{url, enabled: true, byEvents: false, base64: true, events: [...]}</code>. Envio de texto usa <code>{number, text}</code>; configuração de webhook envia <code>{webhook: {url, enabled, byEvents, base64, events}}</code>. Demais operações não enviam body no adapter.</li>
+          <li><strong>Eventos inscritos:</strong> <code>QRCODE_UPDATED</code>, <code>CONNECTION_UPDATE</code>, <code>MESSAGES_UPSERT</code>, <code>MESSAGES_UPDATE</code> e <code>SEND_MESSAGE</code>.</li>
+          <li><strong>Resposta lida:</strong> método de baixo nível retorna JSON; busca de instância usa <code>instancias[0]</code>. O serviço de domínio consome <code>qrcode</code>/<code>qrcode.base64</code>, <code>key.id</code>, <code>keyId</code>/<code>key.id</code>, <code>status</code>, <code>state</code>/<code>connectionStatus</code> e <code>ownerJid</code>, conforme operação.</li>
+          <li><strong>Retry:</strong> não há retry automático no adapter. Ausência de URL/chave lança exceção própria; falha HTTP é registrada com status e body.</li>
+        </ul>
+        <p><strong>Webhook recebido:</strong> <code>POST /api/webhooks/evolution</code>. O backend associa evento à instância e confere <code>apikey</code> contra o token guardado para ela; processa conexão, QR e eventos de mensagem. O projeto principal implementa o adapter, mas a API Evolution incluída é um componente separado (<code>evolution-api/</code>).</p>
+        <p><strong>Infra local:</strong> compose sobe PostgreSQL, Redis e Evolution na porta 8080. O backend usa rede Docker interna para o serviço. Não publicar os valores de <code>EVOLUTION_API_KEY</code> ou senhas.</p>
+
+        <h2>Integrações do navegador: ViaCEP e Google Maps</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Serviço</th><th>Request e dados</th><th>Resposta e falha</th><th>Evidência</th></tr></thead>
+            <tbody>
+              <tr><td>ViaCEP</td><td><code>GET https://viacep.com.br/ws/{CEP}/json/</code>; CEP com oito dígitos; sem header de autenticação.</td><td>Usa logradouro, bairro, localidade e UF. HTTP inválido, flag de erro da API ou exceção resultam em <code>null</code>.</td><td><code>frontend/src/utils/cep.js:4–25</code></td></tr>
+              <tr><td>Google Maps JavaScript</td><td>Carrega script em <code>https://maps.googleapis.com/maps/api/js</code> com chave, versão weekly, biblioteca geometry, idioma/região e callback.</td><td>Script habilita mapa; erro de carga ou falta de chave rejeita operação.</td><td><code>motoboy/src/utils/googleMaps.js:34–64</code></td></tr>
+              <tr><td>Google Routes API</td><td><code>POST https://routes.googleapis.com/directions/v2:computeRoutes</code>; headers <code>Content-Type: application/json</code>, <code>X-Goog-Api-Key</code> e <code>X-Goog-FieldMask</code> cujo valor é <code>routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.duration,routes.legs.distanceMeters,routes.legs.endLocation</code>. JSON usa <code>origin</code>, <code>destination</code>, <code>travelMode: DRIVE</code>, <code>routingPreference: TRAFFIC_AWARE</code>, <code>languageCode: pt-BR</code>, <code>units: METRIC</code> e <code>intermediates</code> opcional.</td><td>Cliente lê polyline codificada, duração/distância da rota e de cada trecho, localização final; lê <code>error.message</code>/<code>error.status</code> em erro. A chave é <code>VITE_GOOGLE_MAPS_API_KEY</code>.</td><td><code>motoboy/src/utils/routes.js:5–109</code></td></tr>
+              <tr><td>Links de navegação</td><td>Links para Google Maps e <code>wa.me</code> montados para abrir em nova aba/app.</td><td>São navegação do browser, não requisição de API feita via fetch. Sem chave do mapa há fallback para links.</td><td><code>motoboy/src/utils/routes.js:120–125</code>; <code>motoboy/src/lib/stops.js:100–124</code></td></tr>
+              <tr><td>Google Fonts</td><td>Import de stylesheet externo em <code>motoboy/src/style.css</code>.</td><td>Recurso de apresentação carregado pelo navegador; não é request fetch nem integração de domínio.</td><td><code>motoboy/src/style.css:1</code></td></tr>
+              <tr><td>Manifest da aplicação</td><td><code>fetch('/manifest.webmanifest')</code> durante inicialização do frontend.</td><td>Recurso estático do próprio app usado para ajustar manifest por rota; não é serviço externo nem endpoint Laravel.</td><td><code>frontend/src/main.jsx:6–50</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Web Push</h2>
+        <p>O cliente público solicita a permissão/notificação do navegador e envia <code>subscription.toJSON()</code> a <code>POST /api/pedir/status/{codigoQr}/push/inscrever</code>. O backend possui serviço <code>PushNotificationService</code> e tabela de inscrições. Os detalhes do provedor, VAPID e formato de resposta não foram confirmados com granularidade suficiente nesta análise; consulte <code>backend/app/Servicos/PushNotificationService.php</code> e <code>frontend/src/pages_delivery/CardapioPublico.jsx:553–562</code>.</p>
+
+        <h2>Referências de configuração</h2>
+        <p>As variáveis externas são mantidas na configuração Laravel (<code>backend/config/services.php</code>) e/ou em arquivos de ambiente de exemplo. Os nomes de configuração identificados incluem <code>ASAAS_*</code>, <code>GOOGLE_MAPS_API_KEY</code>, <code>EMPRESA_LAT</code>, <code>EMPRESA_LNG</code>, <code>EVOLUTION_API_URL</code>, <code>EVOLUTION_API_KEY</code>, <code>VITE_API_BASE</code> e <code>VITE_GOOGLE_MAPS_API_KEY</code>. Os nomes disponíveis e seus escopos são detalhados em <a href="./instalacao-configuracao.html">Instalação e manutenção</a>.</p>
+        <footer class="page-footer">Para exemplos copiáveis, consulte <a href="./curls.html">Requisições HTTP / cURL</a>. Paths completos da API e middleware estão em <a href="../backend/routes/api.php">backend/routes/api.php</a>.</footer>
+      </main>
+      <aside class="toc" data-toc aria-label="Índice da página"><h2>Nesta página</h2></aside>
+    </div>
+  </div>
+</body>
+</html>

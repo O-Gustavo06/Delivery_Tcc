@@ -23,6 +23,7 @@ class Pedido extends Model
         'id_empresa',
         'id_cliente',
         'telefone_contato',
+        'dt_consentimento_whatsapp',
         'id_mesa',
         'id_comanda',
         'codigo_qr',
@@ -47,6 +48,7 @@ class Pedido extends Model
             'vl_total' => 'decimal:2',
             'vl_taxa_entrega' => 'decimal:2',
             'dt_conclusao' => 'datetime',
+            'dt_consentimento_whatsapp' => 'datetime',
             'dt_ultimo_acrescimo' => 'datetime',
             'nr_acrescimos' => 'integer',
         ];

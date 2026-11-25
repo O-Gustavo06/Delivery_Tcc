@@ -2,7 +2,7 @@
   "name": "Chef's Hub",
   "short_name": "Chef's Hub",
   "description": "Painel do restaurante, cardapio online e autoatendimento de mesa.",
-  "start_url": "/",
+  "start_url": "/login",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

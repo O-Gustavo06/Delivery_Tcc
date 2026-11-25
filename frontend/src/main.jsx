@@ -1,11 +1,16 @@
-import React from 'react'
+import React, { Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
-import App from './App.jsx'
+
+const App = lazy(() => import('./App.jsx'))
+const LandingPage = lazy(() => import('./pages/LandingPage.jsx'))
+const isLanding = window.location.pathname === '/'
+
+if (isLanding) document.title = 'Delivery Fábrica · Tecnologia para restaurantes'
 
 // O painel admin, o cardapio online e a mesa sao paginas diferentes do MESMO app (mesma
 // porta/dominio), mas cada uma precisa instalar como um PWA proprio - senao o manifest fixo
-// (start_url "/") faz o icone instalado a partir do cardapio ou da mesa abrir sempre o login
+// (start_url "/login") faz o icone instalado a partir do cardapio ou da mesa abrir o login
 // do admin. Troca o <link rel="manifest"> por um gerado na hora com start_url/scope da pagina
 // atual antes do usuario poder instalar (a instalacao e sempre uma acao manual dele, entao nao
 // ha corrida contra o parser aqui).
@@ -52,7 +57,7 @@ async function ajustarManifestPelaRota() {
     const link = document.querySelector('link[rel="manifest"]')
     if (link) link.setAttribute('href', URL.createObjectURL(blob))
   } catch {
-    // Falhou: fica com o manifest padrao mesmo (start_url "/"), mesmo comportamento de antes.
+    // Falhou: fica com o manifest padrao do painel.
   }
 }
 
@@ -66,7 +71,9 @@ if (!container) {
 
 createRoot(container).render(
   <React.StrictMode>
-    <App />
+    <Suspense fallback={null}>
+      {isLanding ? <LandingPage /> : <App />}
+    </Suspense>
   </React.StrictMode>,
 )
 

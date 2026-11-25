@@ -3,6 +3,8 @@ import EnderecoPorCep from './EnderecoPorCep.jsx'
 import { resolveApiBase, resolveAssetUrl } from '../utils/apiBase'
 import { aplicarPromocoes } from '../utils/promotions'
 import usePromotionQuote from '../hooks/usePromotionQuote'
+import './menuTypography.css'
+import './cardapioMobile.css'
 
 const API_BASE = resolveApiBase()
 const SESSION_KEY = 'pedido_online_sessao'
@@ -142,6 +144,7 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
   const [busca, setBusca] = useState('')
   const [categoriaSelecionada, setCategoriaSelecionada] = useState('Todos')
   const [carrinho, setCarrinho] = useState({})
+  const [checkoutMobile, setCheckoutMobile] = useState(false)
   const [codigoCupom, setCodigoCupom] = useState('')
   const [cupomAplicado, setCupomAplicado] = useState('')
 
@@ -154,6 +157,7 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
   })
   const [tipoEntrega, setTipoEntrega] = useState('delivery')
   const [formaPagamento, setFormaPagamento] = useState('pix')
+  const [consentimentoWhatsapp, setConsentimentoWhatsapp] = useState(false)
   const [cpfCnpj, setCpfCnpj] = useState('')
   const [email, setEmail] = useState('')
   const [numero, setNumero] = useState('')
@@ -165,6 +169,49 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
   const [erroCopiarPix, setErroCopiarPix] = useState('')
   const pixPayloadRef = useRef(null)
   const envioPedidoEmAndamento = useRef(false)
+  const posicaoCardapioRef = useRef(0)
+  const tituloCheckoutRef = useRef(null)
+
+  useEffect(() => {
+    const aoNavegar = (event) => {
+      const noCheckout = event.state?.checkoutDeliveryMobile === true
+      setCheckoutMobile(noCheckout)
+      if (window.matchMedia('(max-width: 780px)').matches) {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: noCheckout ? 0 : posicaoCardapioRef.current, behavior: 'auto' })
+        })
+      }
+    }
+
+    window.addEventListener('popstate', aoNavegar)
+    return () => window.removeEventListener('popstate', aoNavegar)
+  }, [])
+
+  useEffect(() => {
+    if (checkoutMobile && window.matchMedia('(max-width: 780px)').matches) {
+      tituloCheckoutRef.current?.focus({ preventScroll: true })
+    }
+  }, [checkoutMobile])
+
+  const abrirCheckout = () => {
+    if (!window.matchMedia('(max-width: 780px)').matches) {
+      carrinhoRef.current?.scrollIntoView({ block: 'start' })
+      return
+    }
+
+    posicaoCardapioRef.current = window.scrollY
+    window.history.pushState({ ...window.history.state, checkoutDeliveryMobile: true }, '')
+    setCheckoutMobile(true)
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }
+
+  const voltarAoCardapio = () => {
+    if (window.history.state?.checkoutDeliveryMobile) {
+      window.history.back()
+    } else {
+      setCheckoutMobile(false)
+    }
+  }
 
   const [pedidoAtivo, setPedidoAtivo] = useState(() => {
     try {
@@ -442,6 +489,7 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
           uf: tipoEntrega === 'delivery' ? dados.uf : undefined,
           endereco: tipoEntrega === 'delivery' ? dados.endereco : undefined,
           payment_method: formaPagamento,
+          consentimento_whatsapp: ['pix', 'cartao_online'].includes(formaPagamento) && consentimentoWhatsapp,
           cpf_cnpj: ['pix', 'cartao_online'].includes(formaPagamento) ? cpfCnpj : undefined,
           email: formaPagamento === 'cartao_online' ? email : undefined,
           numero: formaPagamento === 'cartao_online' ? numero : undefined,
@@ -482,6 +530,10 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
       setObservacao('')
       setCodigoCupom('')
       setCupomAplicado('')
+      setCheckoutMobile(false)
+      if (window.history.state?.checkoutDeliveryMobile) {
+        window.history.replaceState({ ...window.history.state, checkoutDeliveryMobile: false }, '')
+      }
     } catch (error) {
       console.error('Falha ao confirmar o envio do pedido.', error)
       setErroEnvio('Não foi possível confirmar o envio. Tente novamente; a mesma tentativa será reutilizada para evitar duplicidade.')
@@ -742,7 +794,7 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
   return (
     <>
       <style>{CHECKOUT_STYLE}</style>
-      <div className="menu-publico-pro">
+      <div className={`menu-publico-pro menu-cardapio-cinetico${checkoutMobile ? ' menu-checkout-aberto' : ''}`}>
       <header className="menu-hero-pro">
         <div className="menu-hero-info">
           <span className="menu-tag-pro">Cardápio Online</span>
@@ -823,7 +875,7 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
                   >
                     {produto.imagem ? (
                       <div className="menu-produto-img-pro">
-                        <img src={resolveAssetUrl(produto.imagem)} alt={produto.nome} />
+                        <img src={resolveAssetUrl(produto.imagem)} alt={produto.nome} loading="lazy" decoding="async" />
                       </div>
                     ) : null}
                     <div className="menu-produto-info-pro">
@@ -854,6 +906,13 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
         </div>
 
         <aside className="menu-carrinho-pro menu-checkout-simples" ref={carrinhoRef}>
+          <div className="menu-checkout-topo">
+            <button type="button" className="menu-checkout-voltar" onClick={voltarAoCardapio}>
+              ← Voltar ao cardápio
+            </button>
+            <h1 ref={tituloCheckoutRef} tabIndex={-1}>Finalizar pedido</h1>
+            <p>Confira seus itens e informe os dados para receber seu pedido.</p>
+          </div>
           <div className="menu-carrinho-header checkout-secao">
             <h2>Seu pedido</h2>
             <span>{totalItensCarrinho} item(ns)</span>
@@ -918,7 +977,7 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
           {itensCarrinho.length > 0 && (
             <div className="checkout-secao" style={{ display: 'grid', gap: 8 }}>
               <label htmlFor="cupomPedido" style={{ fontWeight: 600 }}>Cupom de desconto</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="menu-cupom-linha" style={{ display: 'flex', gap: 8 }}>
                 <input
                   id="cupomPedido"
                   type="text"
@@ -955,22 +1014,29 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
 
           <form className="menu-dados-pro checkout-secao" onSubmit={fazerPedido}>
             <h3>Dados do cliente</h3>
+            <label className="menu-checkout-label" htmlFor="nomePedido">Nome</label>
             <input
+              id="nomePedido"
               type="text"
               placeholder="Seu nome"
+              autoComplete="name"
               value={dados.nome}
               onChange={(event) => setDados({ ...dados, nome: event.target.value })}
               required
             />
+            <label className="menu-checkout-label" htmlFor="telefonePedido">Telefone</label>
             <input
+              id="telefonePedido"
               type="text"
               inputMode="tel"
               placeholder="Telefone"
+              autoComplete="tel"
               value={dados.telefone}
               onChange={(event) => setDados({ ...dados, telefone: event.target.value })}
               required
             />
-            <select value={tipoEntrega} onChange={(event) => setTipoEntrega(event.target.value)}>
+            <label className="menu-checkout-label" htmlFor="tipoEntregaPedido">Recebimento</label>
+            <select id="tipoEntregaPedido" aria-label="Recebimento" value={tipoEntrega} onChange={(event) => setTipoEntrega(event.target.value)}>
               <option value="delivery">Delivery</option>
               <option value="retirada">Retirar no balcão</option>
             </select>
@@ -989,32 +1055,41 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
                 }
               />
             )}
-            <select value={formaPagamento} onChange={(event) => setFormaPagamento(event.target.value)}>
+            <label className="menu-checkout-label" htmlFor="pagamentoPedido">Forma de pagamento</label>
+            <select id="pagamentoPedido" aria-label="Forma de pagamento" value={formaPagamento} onChange={(event) => setFormaPagamento(event.target.value)}>
               <option value="pix">Pix</option>
               <option value="cartao">Cartão (na entrega)</option>
               <option value="cartao_online">Cartão online</option>
               <option value="dinheiro">Dinheiro</option>
             </select>
             {['pix', 'cartao_online'].includes(formaPagamento) && (
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="CPF ou CNPJ"
-                value={cpfCnpj}
-                onChange={(event) => setCpfCnpj(event.target.value)}
-                required
-              />
+              <>
+                <label className="menu-checkout-label" htmlFor="documentoPedido">CPF ou CNPJ</label>
+                <input
+                  id="documentoPedido"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="CPF ou CNPJ"
+                  value={cpfCnpj}
+                  onChange={(event) => setCpfCnpj(event.target.value)}
+                  required
+                />
+              </>
             )}
             {formaPagamento === 'cartao_online' && (
               <>
+                <label className="menu-checkout-label" htmlFor="emailPedido">E-mail para pagamento</label>
                 <input
+                  id="emailPedido"
                   type="email"
                   placeholder="E-mail para pagamento"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   required
                 />
+                <label className="menu-checkout-label" htmlFor="numeroPagamentoPedido">Número do endereço (opcional)</label>
                 <input
+                  id="numeroPagamentoPedido"
                   type="text"
                   placeholder="Número do endereço (opcional)"
                   value={numero}
@@ -1023,21 +1098,37 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
               </>
             )}
             {formaPagamento === 'dinheiro' && (
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="Troco para quanto? (opcional)"
-                value={trocoPara}
-                onChange={(event) => setTrocoPara(event.target.value)}
-              />
+              <>
+                <label className="menu-checkout-label" htmlFor="trocoPedido">Troco para quanto? (opcional)</label>
+                <input
+                  id="trocoPedido"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Troco para quanto? (opcional)"
+                  value={trocoPara}
+                  onChange={(event) => setTrocoPara(event.target.value)}
+                />
+              </>
             )}
+            <label className="menu-checkout-label" htmlFor="observacaoPedido">Observação (opcional)</label>
             <textarea
+              id="observacaoPedido"
               placeholder="Observação do pedido. Ex: sem cebola, pouco molho..."
               value={observacao}
               onChange={(event) => setObservacao(event.target.value)}
               rows={2}
             />
+            {['pix', 'cartao_online'].includes(formaPagamento) && (
+              <label className="menu-consentimento-whatsapp">
+                <input
+                  type="checkbox"
+                  checked={consentimentoWhatsapp}
+                  onChange={(event) => setConsentimentoWhatsapp(event.target.checked)}
+                />
+                <span>Quero receber a confirmação deste pedido e do pagamento por WhatsApp no telefone informado.</span>
+              </label>
+            )}
             {!lojaAberta && (
               <small style={{ color: 'var(--danger)' }}>
                 O restaurante está fechado no momento — não é possível finalizar o pedido agora.
@@ -1045,7 +1136,12 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
             )}
             {erroEnvio && <small style={{ color: 'var(--danger)' }}>{erroEnvio}</small>}
             <button className="menu-finalizar-pro" type="submit" disabled={enviando || !lojaAberta}>
-              {enviando ? 'Enviando...' : 'Finalizar pedido'}
+              {enviando ? 'Enviando...' : (
+                <>
+                  <span className="menu-confirmar-mobile">Confirmar pedido</span>
+                  <span className="menu-finalizar-desktop">Finalizar pedido</span>
+                </>
+              )}
             </button>
           </form>
         </aside>
@@ -1056,13 +1152,16 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
           <button
             className="mp-cartbar-inner"
             type="button"
-            onClick={() => carrinhoRef.current?.scrollIntoView({ block: 'start' })}
+            onClick={abrirCheckout}
           >
             <div className="mp-cartbar-info">
               <small>{totalItensCarrinho} item(ns)</small>
               <strong>{formatarPreco(subtotalCarrinho)}</strong>
             </div>
-            <span className="mp-cartbar-cta">Ver pedido</span>
+            <span className="mp-cartbar-cta">
+              <span className="menu-confirmar-mobile">Finalizar pedido</span>
+              <span className="menu-finalizar-desktop">Ver pedido</span>
+            </span>
           </button>
         </div>
       )}

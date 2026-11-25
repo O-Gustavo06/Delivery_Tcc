@@ -141,7 +141,6 @@ class EvolutionApiService
             ->throw(function ($response, RequestException $e) {
                 Log::warning('Evolution API retornou erro.', [
                     'status' => $response->status(),
-                    'body' => $response->json() ?? $response->body(),
                 ]);
             });
     }

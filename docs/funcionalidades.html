@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Funcionalidades comprovadas e limites funcionais do Delivery TCC.">
+  <title>Funcionalidades | Delivery TCC</title>
+  <link rel="stylesheet" href="./documentacao.css">
+  <script src="./documentacao.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Navegação da documentação">
+    <a class="brand" href="./index.html">Delivery TCC<small>Documentação do sistema</small></a>
+    <div class="nav-label">Visão do produto</div>
+    <nav>
+      <a href="./index.html">Início e escopo</a>
+      <a href="./funcionalidades.html">Funcionalidades</a>
+      <a href="./fluxos-regras.html">Fluxos e regras</a>
+    </nav>
+    <div class="nav-label">Referência técnica</div>
+    <nav>
+      <a href="./documentacao-tecnica.html">Arquitetura e código</a>
+      <a href="./apis-integracoes.html">APIs e integrações</a>
+      <a href="./curls.html">Requisições HTTP / cURL</a>
+      <a href="./banco-de-dados.html">Banco de dados</a>
+      <a href="./instalacao-configuracao.html">Instalação e manutenção</a>
+    </nav>
+    <p class="sidebar-note">Referência derivada do código e da configuração presentes neste repositório.</p>
+  </aside>
+  <div class="site">
+    <header class="topbar">
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Abrir menu">Menu</button>
+      <span class="topbar-label">Visão do produto</span>
+      <span class="topbar-meta">Funcionalidades</span>
+    </header>
+    <div class="page-layout">
+      <main>
+        <p class="eyebrow">Visão funcional</p>
+        <h1>Funcionalidades</h1>
+        <p class="lead">O sistema combina operação do restaurante, pedidos públicos e gestão de entregas. A descrição abaixo prioriza os fluxos que aparecem na interface e na API; itens documentados apenas como intenção são explicitamente separados.</p>
+
+        <h2>Objetivo e problema atendido</h2>
+        <p>O Delivery TCC centraliza o ciclo de pedidos de um restaurante: disponibilização de cardápio, registro de pedidos, acompanhamento operacional, pagamentos, expedição para entrega e rotinas administrativas. A interface web também reúne cadastro de produtos/categorias, mesas, usuários e dados de operação. Um aplicativo separado atende o fluxo do entregador.</p>
+        <p>Esse objetivo é sustentado pelas telas e rotas próprias de administração, cardápio online/presencial e motoboy em <code>frontend/src/App.jsx</code>, <code>frontend/src/pages_delivery/</code>, <code>motoboy/src/App.jsx</code> e <code>backend/routes/api.php</code>. A documentação de produto <code>delivery.md</code> também descreve canais planejados, mas não é considerada prova de implementação por si só.</p>
+
+        <h2>Painel administrativo</h2>
+        <p>O painel é uma aplicação React/Vite. A navegação de módulos é montada em <code>frontend/src/App.jsx:54–78, 1971–2093</code>; as telas são selecionadas conforme a rota e o papel do usuário. O painel atualiza automaticamente dados operacionais: pedidos e dashboard a cada oito segundos e mesas a cada cinco segundos (<code>frontend/src/App.jsx:1713–1725</code>).</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Módulo</th><th>O que permite fazer</th><th>Evidência / observação</th></tr></thead>
+            <tbody>
+              <tr><td>Pedidos e cozinha</td><td>Consultar pedidos, acompanhar o status, operar comandas e acompanhar a preparação.</td><td>Rotas administrativas e telas em <code>frontend/src/App.jsx</code>; fluxo de status no backend.</td></tr>
+              <tr><td>Cardápio</td><td>Gerenciar categorias e produtos; ativar/desativar produtos e consultar informações de receita.</td><td>Chamadas em <code>frontend/src/App.jsx:1058–1295</code>; endpoints do grupo administrativo.</td></tr>
+              <tr><td>Mesas</td><td>Administrar mesas e fila de espera; dar suporte ao pedido público associado a uma mesa.</td><td><code>frontend/src/App.jsx:1389–1493</code> e <code>frontend/src/pages_delivery/MesaPublica.jsx</code>.</td></tr>
+              <tr><td>Estoque e compras</td><td>Consultar ingredientes, registrar movimentações e compras e acessar resumo financeiro baseado nas compras e pagamentos.</td><td>Frontend <code>frontend/src/App.jsx:691–862</code>; serviços e rotas próprios do backend.</td></tr>
+              <tr><td>Clientes e usuários</td><td>Consultar clientes e administrar usuários do sistema conforme as permissões do perfil.</td><td>Frontend <code>frontend/src/App.jsx:691–706, 1600–1654</code>.</td></tr>
+              <tr><td>Entrega</td><td>Acompanhar entregadores e entregas associadas aos pedidos.</td><td>Frontend <code>frontend/src/App.jsx:1389–1654</code>; API de motoboy.</td></tr>
+              <tr><td>Promoções e relatórios</td><td>Administrar regras promocionais e consultar/exportar relatórios previstos pela interface.</td><td>Frontend <code>frontend/src/App.jsx:1058–1295, 1510–1544</code>.</td></tr>
+              <tr><td>Fiscal</td><td>Manter configuração e rascunhos/referências fiscais e editar/baixar XML local.</td><td>Escopo preparatório; não é emissor fiscal oficial (ver seção “Limites”).</td></tr>
+              <tr><td>WhatsApp</td><td>Conectar uma instância, exibir estado/QR e operar conversas e mensagens conforme a API.</td><td>Frontend <code>frontend/src/App.jsx:886–1012</code>; integração Evolution no backend.</td></tr>
+              <tr><td>Dashboard e financeiro</td><td>Exibir resumo operacional e consultas financeiras que têm endpoint correspondente.</td><td>O resumo confirmado é receita de pagamentos menos custo de compras, mensal; não equivale a DRE contábil.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Pedidos públicos e mesas</h2>
+        <h3>Pedido online</h3>
+        <p>O cardápio público consulta catálogo e precificação, coleta dados para o pedido e acompanha o estado por um código. O cliente pode enviar avaliação após o fluxo e cadastrar inscrição para notificações push. A tela do cardápio e a persistência local de rascunho/chave de idempotência aparecem em <code>frontend/src/pages_delivery/CardapioPublico.jsx:150–171, 188–227, 419–553</code>. O backend expõe handlers públicos dedicados em <code>/api/pedir/*</code>.</p>
+        <h3>Pedido por mesa</h3>
+        <p>O caminho da mesa usa token e possui operações de identificação, consulta de pedidos, inclusão de pedido, fechamento e ocupação. A tela consulta estado periodicamente e envia requisições próprias em <code>frontend/src/pages_delivery/MesaPublica.jsx:132–304</code>; o fluxo presencial é carregado sob demanda em <code>frontend/src/App.jsx:1745–1805</code> e implementado em <code>frontend/src/pages_delivery/CardapioPresencial/CardapioPresencial.jsx</code>.</p>
+
+        <h2>Aplicativo do entregador</h2>
+        <p>O app separado permite autenticar/parear o entregador, ler o QR de uma comanda (com entrada manual como alternativa), consultar rota/paradas, iniciar e concluir entregas, reordenar paradas e consultar histórico. O estado de tela é organizado em <code>motoboy/src/App.jsx:7–18, 75–194, 211–220, 272–315</code>; as chamadas estão em <code>motoboy/src/api.js:58–71</code>.</p>
+        <p>O app também lê localização do navegador, pode exibir mapa e usa Google Maps/Routes quando configurado. A leitura de GPS e construção de rotas aparecem em <code>motoboy/src/pages/Mapa.jsx</code> e <code>motoboy/src/utils/routes.js</code>. A disponibilidade depende de chave e APIs habilitadas; configuração não comprova execução bem-sucedida.</p>
+
+        <h2>Pagamentos, estoque e pós-venda</h2>
+        <p>O backend possui integração com Asaas para criar/consultar clientes e cobranças e obter dados de QR Code PIX; também trata um webhook de pagamento. Há serviços próprios para cálculo de taxa, geocodificação, promoções, notificações push e pesquisa de pós-venda. A página <a href="./apis-integracoes.html">APIs e integrações</a> descreve os contratos observáveis.</p>
+        <p>O contexto de desenvolvimento do projeto registra baixa de ingredientes na confirmação do pedido e reposição no cancelamento de pedido confirmado; o fluxo deve ser entendido junto às transações e serviços da implementação, não como estoque derivado de uma soma de movimentos. A implementação e os pontos de entrada são detalhados em <a href="./fluxos-regras.html">Fluxos e regras</a>.</p>
+
+        <h2>Perfis de acesso</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Perfil observado</th><th>Acesso descrito no código/configuração</th><th>Notas</th></tr></thead>
+            <tbody>
+              <tr><td><code>ADMIN</code></td><td>Painel administrativo amplo e rotas administrativas protegidas.</td><td>Há timeout de inatividade da sessão do painel, além do limite absoluto do token.</td></tr>
+              <tr><td><code>GERENTE</code></td><td>Acesso amplo ao painel; rotas de gestão compartilhadas com admin conforme grupo de middleware.</td><td>Permissões são aplicadas no backend por middleware de papel.</td></tr>
+              <tr><td><code>ATENDENTE</code></td><td>Acesso operacional limitado; a interface restringe telas. Pode autenticar no app de entregas conforme a implementação descrita no contexto do backend.</td><td>A tela não substitui a autorização da API.</td></tr>
+              <tr><td><code>ENTREGADOR</code></td><td>Rotas do motoboy quando autenticado/pareado.</td><td>Não recebe acesso ao painel administrativo amplo.</td></tr>
+              <tr><td><code>CLIENTE</code></td><td>Perfil existente no domínio de usuários; os fluxos públicos de cardápio/mesa não exigem que se conclua que toda a experiência dependa de login tradicional.</td><td>As permissões efetivas variam por rota; conferir a tabela completa na página de APIs.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">Referências: <a href="../backend/CLAUDE.md">backend/CLAUDE.md</a> (perfis e convenções), <a href="../backend/routes/api.php">backend/routes/api.php</a> (grupos de middleware), <a href="../backend/app/Http/Middleware/EnsureApiAuth.php">EnsureApiAuth.php</a> e <a href="../backend/app/Http/Middleware/EnsureRole.php">EnsureRole.php</a>.</p>
+
+        <h2>Regras funcionais confirmadas</h2>
+        <ul>
+          <li>O backend autentica chamadas protegidas com token Bearer Sanctum. Usuário inativo, token inválido/expirado e token de admin sem atividade no período configurado são rejeitados pelo middleware.</li>
+          <li>O middleware de papéis decide o acesso no servidor. A interface também oculta ou restringe telas conforme o perfil.</li>
+          <li>O app de entregador armazena token localmente, envia <code>Authorization: Bearer …</code> e limpa a sessão ao receber HTTP 401.</li>
+          <li>A rota inteligente filtra entregas candidatas por proximidade e usa Google Directions para otimizar sequência; há fallback local por vizinho mais próximo.</li>
+          <li>A tela administrativa “iFood” não representa integração operacional com iFood/99Food: o documento técnico do projeto declara que o canal é simulado manualmente.</li>
+        </ul>
+
+        <h2>Planejamento, implementação parcial e limites</h2>
+        <div class="callout warning">
+          <strong>Não é um inventário de funcionalidades futuras.</strong>
+          <p><code>delivery.md</code> descreve entre outros itens Mercado Pago, DRE simplificado, fechamento de caixa, comissões e integração de emissão fiscal. A documentação não atribui esses comportamentos ao sistema sem evidência correspondente no código atual.</p>
+        </div>
+        <p>A área fiscal é explicitamente descrita em <code>docs/fiscal-contabil.md</code> como preparação interna: guarda configuração, referências, rascunhos e arquivos XML locais, sem assinatura, cálculo fiscal, autorização ou transmissão à SEFAZ. O XML gerado com o rótulo <code>rascunhoNFCe</code> não segue schema oficial e não é documento fiscal autorizado.</p>
+        <p>Da mesma forma, existência de tela/rota não confirma disponibilidade de integração, configuração de credenciais ou consistência de dados em produção. Para contratos específicos, consulte as páginas técnicas e de APIs.</p>
+        <footer class="page-footer">Para contratos de endpoint, consulte <a href="./apis-integracoes.html">APIs e integrações</a>. Para o encadeamento dos processos, consulte <a href="./fluxos-regras.html">Fluxos e regras</a>.</footer>
+      </main>
+      <aside class="toc" data-toc aria-label="Índice da página"><h2>Nesta página</h2></aside>
+    </div>
+  </div>
+</body>
+</html>

@@ -84,6 +84,21 @@ EMPRESA_LAT=
 EMPRESA_LNG=
 ```
 
+**Confirmação de pagamento por WhatsApp:** pedidos online podem autorizar, no checkout,
+uma mensagem transacional para o telefone informado. O webhook autenticado do Asaas
+agenda uma única confirmação por pedido depois da aprovação de Pix ou cartão online.
+O envio usa a instância Evolution da empresa e a fila `whatsapp` na conexão `database`;
+essa conexão deve usar o mesmo banco/transação do pedido, e um worker deve processar
+essa fila. A migration correspondente deve ser aplicada antes de habilitar o fluxo.
+A confirmação não substitui a pesquisa pós-venda nem a resposta automática de atendimento.
+
+O histórico fica em `confirmacao_pagamento_whatsapp` e, para envios confirmados pela
+Evolution, em `whatsapp_mensagem`. Quando a instância está indisponível antes do envio,
+o job tenta novamente com backoff. `INCERTO` ou `ENVIANDO` exige conferência manual:
+a Evolution pode ter recebido a mensagem mesmo que a resposta ou o worker tenha falhado;
+não reenviar automaticamente esses casos. A confirmação de entrega/leitura depende dos
+eventos recebidos pela Evolution, não apenas da aceitação da chamada de envio.
+
 ## Como rodar localmente
 
 Jeito principal (da raiz do projeto, não daqui de `backend/`):

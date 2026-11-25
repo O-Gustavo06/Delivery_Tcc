@@ -15,7 +15,6 @@ use App\Models\MesaFilaEspera;
 use App\Models\Pagamento;
 use App\Models\Pedido;
 use App\Models\Produto;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -30,7 +29,6 @@ class AdminDashboardController extends Controller
             ->orderByDesc('dt_pedido')
             ->get();
 
-        $users = User::whereIn('perfil', ['ADMIN', 'GERENTE', 'ENTREGADOR', 'ATENDENTE'])->get();
         $companyId = (int) DB::table('empresa')->orderBy('id_empresa')->value('id_empresa');
         $tables = Mesa::where('id_empresa', $companyId)->where('fl_ativa', true)->with([
             'pedidos' => fn ($query) => $query->orderByDesc('dt_pedido'),

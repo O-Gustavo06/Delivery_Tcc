@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Arquitetura, código-fonte e tecnologias do Delivery TCC.">
+  <title>Arquitetura e código | Delivery TCC</title>
+  <link rel="stylesheet" href="./documentacao.css">
+  <script src="./documentacao.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Navegação da documentação">
+    <a class="brand" href="./index.html">Delivery TCC<small>Documentação do sistema</small></a>
+    <div class="nav-label">Visão do produto</div>
+    <nav>
+      <a href="./index.html">Início e escopo</a>
+      <a href="./funcionalidades.html">Funcionalidades</a>
+      <a href="./fluxos-regras.html">Fluxos e regras</a>
+    </nav>
+    <div class="nav-label">Referência técnica</div>
+    <nav>
+      <a href="./documentacao-tecnica.html">Arquitetura e código</a>
+      <a href="./apis-integracoes.html">APIs e integrações</a>
+      <a href="./curls.html">Requisições HTTP / cURL</a>
+      <a href="./banco-de-dados.html">Banco de dados</a>
+      <a href="./instalacao-configuracao.html">Instalação e manutenção</a>
+    </nav>
+    <p class="sidebar-note">Referência derivada do código e da configuração presentes neste repositório.</p>
+  </aside>
+  <div class="site">
+    <header class="topbar">
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Abrir menu">Menu</button>
+      <span class="topbar-label">Referência técnica</span>
+      <span class="topbar-meta">Arquitetura e código</span>
+    </header>
+    <div class="page-layout">
+      <main>
+        <p class="eyebrow">Desenvolvimento</p>
+        <h1>Arquitetura e código-fonte</h1>
+        <p class="lead">Visão das aplicações, responsabilidades e mecanismos transversais encontrados no repositório. Os caminhos citados são relativos à raiz do projeto.</p>
+
+        <h2>Arquitetura geral</h2>
+        <p>O sistema é composto por clientes web separados e uma API Laravel. Painel e jornadas públicas ficam em <code>frontend/</code>; o aplicativo de entregadores fica em <code>motoboy/</code>. Ambos comunicam-se com a API em <code>backend/</code>. O compose raiz adiciona banco, worker e a integração de WhatsApp.</p>
+        <div class="diagram" role="img" aria-label="Diagrama lógico das aplicações e serviços">
+          <div class="flow">
+            <div class="flow-step"><strong>frontend</strong><br>React/Vite<br>Painel, cardápio e mesa</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>backend</strong><br>Laravel REST<br>/api/* + regras do domínio</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>MariaDB</strong><br>Dados do restaurante<br>+ filas persistidas</div>
+          </div>
+          <div class="flow" style="margin-top: 9px">
+            <div class="flow-step"><strong>motoboy</strong><br>React/Vite<br>Entrega e localização</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>backend</strong><br>API autenticada<br>rotas e entregas</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>Evolution API</strong><br>WhatsApp<br>PostgreSQL + Redis</div>
+          </div>
+        </div>
+        <p class="source">O desenho resume a topologia observada em <a href="../docker-compose.yml">docker-compose.yml</a>, <a href="../backend/routes/api.php">backend/routes/api.php</a> e nas configurações Vite de <code>frontend/</code> e <code>motoboy/</code>. Linhas de conexão indicam chamadas observadas, não garantias de disponibilidade.</p>
+
+        <h2>Tecnologias e execução</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Componente</th><th>Tecnologia declarada</th><th>Responsabilidade</th></tr></thead>
+            <tbody>
+              <tr><td>API</td><td>PHP ^8.2, Laravel 12, Laravel Sanctum</td><td>Autenticação Bearer, regras, persistência e integração com serviços externos.</td></tr>
+              <tr><td>Painel e cardápios</td><td>React 19, React DOM, Vite 7, TypeScript (checagem no build), <code>qrcode</code></td><td>Administração, pedidos online, mesa e experiência presencial.</td></tr>
+              <tr><td>Aplicativo do entregador</td><td>React 19, Vite, <code>jsqr</code></td><td>Login/pareamento, scanner QR, rota e operação de entregas.</td></tr>
+              <tr><td>Banco da aplicação</td><td>MariaDB 11 no Docker Compose</td><td>Dados do domínio Laravel e backend da fila configurada pelo ambiente.</td></tr>
+              <tr><td>Evolution API</td><td>Serviço incluído em <code>evolution-api/</code>; PostgreSQL 15 e Redis 7 no compose</td><td>Camada externa que mantém instâncias/conexões WhatsApp.</td></tr>
+              <tr><td>Build/ambiente</td><td>Composer, npm, Docker Compose, Vite</td><td>Dependências e execução local dos serviços e clientes.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">Fontes: <a href="../backend/composer.json">backend/composer.json</a>, <a href="../frontend/package.json">frontend/package.json</a>, <a href="../motoboy/package.json">motoboy/package.json</a> e <a href="../docker-compose.yml">docker-compose.yml</a>.</p>
+
+        <h2>Organização do repositório</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Caminho</th><th>Responsabilidade</th><th>Arquivos de entrada</th></tr></thead>
+            <tbody>
+              <tr><td><code>backend/routes/</code></td><td>Declaração das rotas REST.</td><td><code>api.php</code>, <code>web.php</code>, <code>console.php</code></td></tr>
+              <tr><td><code>backend/app/Http/Controladores/</code></td><td>Controllers HTTP; autenticação, administração, pedidos, mesa, motoboy e webhooks.</td><td>Subpastas <code>Api/</code>, organizadas por domínio.</td></tr>
+              <tr><td><code>backend/app/Servicos/</code></td><td>Integrações e lógica reutilizável do domínio.</td><td>Asaas, geocodificação, taxa, rota, promoções, WhatsApp, pós-venda e notificações.</td></tr>
+              <tr><td><code>backend/app/Modelos/</code></td><td>Modelos Eloquent e relações da aplicação.</td><td>Ex.: <code>User</code>, <code>Avaliacao</code> e modelos de pedidos/entregas.</td></tr>
+              <tr><td><code>backend/app/Http/Middleware/</code></td><td>Autenticação de API e autorização por perfil.</td><td><code>EnsureApiAuth.php</code>, <code>EnsureRole.php</code></td></tr>
+              <tr><td><code>backend/app/Tarefas/</code></td><td>Jobs de fila.</td><td><code>EnviarPesquisaPosVenda.php</code></td></tr>
+              <tr><td><code>backend/database/migrations/</code></td><td>Criação de tabelas adicionadas e evolução incremental do schema.</td><td>Migrations cronológicas; o schema base também vem do init SQL do Docker.</td></tr>
+              <tr><td><code>backend/docker/mysql-init/</code></td><td>Inicialização SQL do MariaDB incluído no compose.</td><td><code>01-estudos.sql</code></td></tr>
+              <tr><td><code>frontend/src/</code></td><td>Painel, páginas públicas, utilitários, ganchos e consumo da API.</td><td><code>App.jsx</code>, <code>main.jsx</code>, <code>pages/</code>, <code>pages_delivery/</code>, <code>utils/</code></td></tr>
+              <tr><td><code>motoboy/src/</code></td><td>Aplicação de entrega, cliente HTTP, mapa e tratamento de paradas.</td><td><code>App.jsx</code>, <code>api.js</code>, <code>pages/</code>, <code>utils/</code></td></tr>
+              <tr><td><code>evolution-api/</code></td><td>Componente Evolution API incluído como serviço separado.</td><td>Imagem/build definido pelo compose raiz.</td></tr>
+              <tr><td><code>docs/</code></td><td>Documentos do projeto e esta referência HTML.</td><td>Esta documentação técnica e <code>fiscal-contabil.md</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Namespaces e diretórios Laravel</h2>
+        <p>Os namespaces seguem as convenções do Laravel, embora diretórios físicos da aplicação usem nomes em português. Isso é intencional e sustentado por mapeamentos PSR-4 próprios no Composer; não renomeie um diretório isoladamente sem atualizar o autoload.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Namespace</th><th>Diretório físico</th></tr></thead>
+            <tbody>
+              <tr><td><code>App\Http\Controllers\</code></td><td><code>app/Http/Controladores/</code></td></tr>
+              <tr><td><code>App\Http\Controllers\Api\Admin\</code></td><td><code>app/Http/Controladores/Api/Administracao/</code></td></tr>
+              <tr><td><code>App\Http\Controllers\Api\Delivery\</code></td><td><code>app/Http/Controladores/Api/PedidosOnline/</code></td></tr>
+              <tr><td><code>App\Models\</code></td><td><code>app/Modelos/</code></td></tr>
+              <tr><td><code>App\Services\</code></td><td><code>app/Servicos/</code></td></tr>
+              <tr><td><code>App\Jobs\</code></td><td><code>app/Tarefas/</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">Mapeamentos: <a href="../backend/composer.json">backend/composer.json:27–38</a>. Exemplo de controller: <a href="../backend/app/Http/Controladores/Api/PedidosOnline/PedidoOnlineController.php">PedidoOnlineController.php:3</a>.</p>
+
+        <h2>Controllers, serviços e jobs principais</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Área</th><th>Implementação</th><th>Responsabilidade confirmada</th></tr></thead>
+            <tbody>
+              <tr><td>Autenticação</td><td><code>AuthController</code></td><td>Login, login de motoboy, pareamento, logout, usuário atual e registro de atividade.</td></tr>
+              <tr><td>Pedido online</td><td><code>PedidoOnlineController</code></td><td>Cardápio, precificação, idempotência e criação de pedido público.</td></tr>
+              <tr><td>Pedido presencial</td><td><code>PedidoPresencialController</code></td><td>Recebe pedido presencial pela rota pública correspondente.</td></tr>
+              <tr><td>Pedidos administrativos</td><td><code>AdminOrderController</code></td><td>Consulta, mudança de status e operações do pedido; baixa/reposição de estoque nas transições documentadas.</td></tr>
+              <tr><td>Rota de entrega</td><td><code>RotaInteligenteService</code>, <code>RotaController</code></td><td>Agrupamento de entregas e obtenção/reordenação de rota ativa.</td></tr>
+              <tr><td>Entrega</td><td><code>EntregaController</code>, <code>PedidoScanController</code></td><td>Scan QR, início e conclusão de entrega.</td></tr>
+              <tr><td>Estoque</td><td><code>AdminEstoqueController</code></td><td>Ingredientes, movimentos, previsão e registro de compras com movimento de entrada.</td></tr>
+              <tr><td>Pagamentos</td><td><code>AsaasService</code>, <code>AsaasWebhookController</code></td><td>Chamadas REST de cobrança e processamento de eventos recebidos.</td></tr>
+              <tr><td>WhatsApp</td><td><code>WhatsAppService</code>, <code>EvolutionApiService</code>, <code>EvolutionWebhookController</code></td><td>Camada de domínio por empresa, cliente HTTP da Evolution e processamento de eventos.</td></tr>
+              <tr><td>Fiscal</td><td><code>AdminFiscalController</code></td><td>Configuração, referências fiscais, rascunhos e editor XML interno.</td></tr>
+              <tr><td>Pós-venda</td><td><code>PosVendaService</code>, <code>EnviarPesquisaPosVenda</code></td><td>Agendamento e envio assíncrono de pesquisa por WhatsApp.</td></tr>
+              <tr><td>Modelo de domínio</td><td><code>app/Modelos/</code></td><td>Mapeamento Eloquent; por exemplo, <code>Avaliacao</code> declara relações para pedido, cliente e entregador.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">Os nomes dos arquivos seguem a organização mostrada em <a href="../backend/routes/api.php">backend/routes/api.php</a> e <a href="../backend/app/Servicos/">backend/app/Servicos/</a>. Relações não descritas nesta tabela não devem ser inferidas apenas por nomes de campos.</p>
+
+        <h2>Requisições e comunicação entre camadas</h2>
+        <ul>
+          <li>Laravel aplica o prefixo <code>/api</code> às rotas de API. Os proxies de desenvolvimento Vite encaminham <code>/api</code> para a porta 8000.</li>
+          <li>O painel mantém <code>adminToken</code> em <code>localStorage</code> e o envia como Bearer nas operações autenticadas (<code>frontend/src/App.jsx</code>).</li>
+          <li>O app de entregador centraliza os pedidos em <code>motoboy/src/api.js</code>; adiciona Bearer, decodifica JSON, transforma erros de rede e limpa token diante de 401.</li>
+          <li>Serviços backend usam cliente HTTP Laravel para Asaas, Nominatim, Google Directions e Evolution. Os exemplos e contratos observáveis estão na página <a href="./apis-integracoes.html">APIs e integrações</a>.</li>
+          <li>O Vite do painel tem proxy para <code>/api</code> e <code>/images</code>; o app motoboy tem proxy de API próprio. A API pode ser configurada via <code>VITE_API_BASE</code>.</li>
+        </ul>
+
+        <h2>Autenticação, autorização e sessão</h2>
+        <p>O alias <code>auth.api</code> aponta para o middleware de Bearer Sanctum e o alias <code>role</code> para verificação de perfis (<a href="../backend/bootstrap/app.php">bootstrap/app.php:20–23</a>). O bootstrap registra CORS e trim global de strings, com exceções para preservar conteúdo do editor XML (<code>bootstrap/app.php:9–25</code>). O middleware de autenticação retorna 401 para credencial ausente/inválida, usuário inativo ou token rejeitado; o middleware de perfil responde 403 quando o papel não está permitido (<a href="../backend/app/Http/Middleware/EnsureApiAuth.php">EnsureApiAuth.php:13–46</a>; <a href="../backend/app/Http/Middleware/EnsureRole.php">EnsureRole.php:12–22</a>).</p>
+        <p>O token do painel ADMIN também é invalidado após 60 minutos sem interação, conforme o registro do projeto em <code>backend/CLAUDE.md</code>; o limite absoluto de Sanctum pode continuar aplicável. O cliente envia <code>POST /api/auth/activity</code> para renovar atividade. As rotas específicas e seus papéis estão na página de APIs.</p>
+        <div class="callout warning">
+          <strong>O token fica acessível ao código da página.</strong>
+          <p>O frontend usa <code>localStorage</code>; mantenha HTTPS, evite XSS e não compartilhe capturas ou dados de sessão. A informação é observação de segurança operacional do próprio projeto, não uma afirmação de proteção adicional.</p>
+        </div>
+
+        <h2>Validação e tratamento de erros</h2>
+        <ul>
+          <li>Controllers aplicam validação Laravel com <code>$request-&gt;validate()</code>. Em regra, dados inválidos são rejeitados pelo mecanismo padrão de validação; o frontend interpreta mensagens/erros HTTP.</li>
+          <li>Pedido online valida nome, telefone, forma e itens; no caso de delivery, exige dados de endereço. A idempotência usa chave UUID no header <code>Idempotency-Key</code>.</li>
+          <li>Webhooks verificam credencial/payload: Asaas usa <code>asaas-access-token</code>; Evolution compara <code>apikey</code> recebido com o token da instância.</li>
+          <li>O bootstrap não registra renderer global de exceções customizado. Respostas específicas dependem dos controllers e do tratamento padrão Laravel.</li>
+          <li>A geocodificação registra falhas e retorna ausência de coordenadas; chamadas críticas ao Asaas/Evolution convertem falhas HTTP em exceção segundo o serviço.</li>
+        </ul>
+
+        <h2>Fila e processamento assíncrono</h2>
+        <p>O serviço Docker <code>queue</code> executa <code>php artisan queue:work database</code>, com filas <code>whatsapp,default</code>, sleep de 3 segundos, três tentativas e timeout de 90 segundos. A pesquisa de pós-venda é enviada por job com atraso configurável; o próprio job pode aplicar backoff e registrar estado de falha. Consulte <a href="./fluxos-regras.html">Fluxos e regras</a> para as etapas.</p>
+
+        <h2>Testes existentes e limites</h2>
+        <p>O backend separa testes em <code>backend/tests/Feature</code> e <code>backend/tests/Unit</code>, conforme <code>backend/phpunit.xml</code>. Os clientes web são compilados com <code>tsc</code> e Vite no build configurado. Esta documentação foi elaborada por inspeção estática; não declara que os testes, integração remota ou o ambiente de produção tenham sido executados.</p>
+        <footer class="page-footer">Consulte também <a href="./apis-integracoes.html">APIs e integrações</a>, <a href="./banco-de-dados.html">Banco de dados</a> e <a href="./instalacao-configuracao.html">Instalação e manutenção</a>.</footer>
+      </main>
+      <aside class="toc" data-toc aria-label="Índice da página"><h2>Nesta página</h2></aside>
+    </div>
+  </div>
+</body>
+</html>

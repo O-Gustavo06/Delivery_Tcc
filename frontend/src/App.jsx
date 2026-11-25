@@ -1,4 +1,9 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Bike, BookOpen, BookOpenText, ClipboardList, ClipboardCheck, Contact, CookingPot,
+  LayoutDashboard, MessageCircle, Receipt, Tags, TrendingUp, Truck, Users, Utensils,
+  Wallet, Warehouse,
+} from 'lucide-react'
 import Login from './pages/Login.jsx'
 import Pedidos from './pages/Pedidos.jsx'
 import NovoPedidoModal from './pages/NovoPedidoModal.jsx'
@@ -14,7 +19,6 @@ import FiscalContabil from './pages/FiscalContabil.jsx'
 import Promocoes from './pages/Promocoes.jsx'
 import Clientes from './pages/Clientes.jsx'
 import Crescimento from './pages/Crescimento.jsx'
-import Pedidos_Ifood from './pages/Pedidos_Ifood.jsx'
 import WhatsApp from './pages/whatsApp.jsx'
 import CardapioPublico from './pages_delivery/CardapioPublico.jsx'
 import MesaPublica from './pages_delivery/MesaPublica.jsx'
@@ -22,6 +26,7 @@ import './CentralScreens.css'
 // Lazy: o CSS do cardapio presencial mexe no <html>/fontes e o video pesa ~1 MB - so carrega
 // quando alguem abre o cardapio presencial, sem entrar no bundle do painel admin.
 const CardapioPresencial = lazy(() => import('./pages_delivery/CardapioPresencial/CardapioPresencial.jsx'))
+const LandingPage = lazy(() => import('./pages/LandingPage.jsx'))
 import logo from './assets/logo.png'
 import { resolveApiBase } from './utils/apiBase'
 
@@ -52,30 +57,29 @@ const statusTone = {
 }
 
 const routes = [
-  { path: '/painel', label: 'Painel', code: 'PN' },
-  { path: '/pedidos', label: 'Pedidos', code: 'PD' },
-  { path: '/cardapio/pedidos', label: 'Pedidos Online', code: 'PO' },
-  { path: '/cardapio', label: 'Cardapio', code: 'CD' },
-  { path: '/promocoes', label: 'Promoções', code: 'PR' },
-  { path: '/cardapio/presencial', label: 'Cardápio Presencial', code: 'CPR' },
-  { path: '/motoboy/', label: 'Motoboy', code: 'MB' },
-  { path: '/cozinha', label: 'Cozinha', code: 'CZ' },
-  { path: '/mesas', label: 'Mesas', code: 'MS' },
-  { path: '/entrega', label: 'Entrega', code: 'EN' },
-  { path: '/usuarios', label: 'Usuarios', code: 'US' },
-  { path: '/financeiro', label: 'Financeiro', code: 'FN' },
-  { path: '/fiscal', label: 'Fiscal', code: 'FC' },
-  { path: '/armazem', label: 'Armazém', code: 'AZ' },
-  { path: '/clientes', label: 'Clientes', code: 'CL' },
-  { path: '/crescimento', label: 'Crescimento', code: 'CR' },
-  { path: '/pedidos_ifood', label: 'Pedidos iFood', code: 'IF' },
-  { path: '/whatsapp', label: 'WhatsApp', code: 'WA' },
+  { path: '/painel', label: 'Painel', icon: LayoutDashboard },
+  { path: '/pedidos', label: 'Pedidos', icon: ClipboardList },
+  { path: '/cardapio/pedidos', label: 'Pedidos Online', icon: ClipboardCheck },
+  { path: '/cardapio', label: 'Cardapio', navLabel: 'Cardápio', icon: BookOpen },
+  { path: '/promocoes', label: 'Promoções', icon: Tags },
+  { path: '/cardapio/presencial', label: 'Cardápio Presencial', icon: BookOpenText },
+  { path: '/motoboy/', label: 'Motoboy', icon: Bike },
+  { path: '/cozinha', label: 'Cozinha', icon: CookingPot },
+  { path: '/mesas', label: 'Mesas', icon: Utensils },
+  { path: '/entrega', label: 'Entrega', icon: Truck },
+  { path: '/usuarios', label: 'Usuarios', navLabel: 'Usuários', icon: Users },
+  { path: '/financeiro', label: 'Financeiro', icon: Wallet },
+  { path: '/fiscal', label: 'Fiscal', icon: Receipt },
+  { path: '/armazem', label: 'Armazém', icon: Warehouse },
+  { path: '/clientes', label: 'Clientes', icon: Contact },
+  { path: '/crescimento', label: 'Crescimento', icon: TrendingUp },
+  { path: '/whatsapp', label: 'WhatsApp', icon: MessageCircle },
 ]
 
 const navGroups = [
   { label: 'Operação', paths: ['/painel', '/pedidos', '/cardapio', '/cozinha', '/mesas', '/entrega'] },
   { label: 'Gestão', paths: ['/usuarios', '/armazem', '/clientes', '/crescimento', '/promocoes', '/fiscal'] },
-  { label: 'Canais', paths: ['/pedidos_ifood', '/whatsapp'] },
+  { label: 'Canais', paths: ['/whatsapp'] },
 ]
 
 const roleLabels = {
@@ -145,16 +149,16 @@ const EMPTY_DASHBOARD_DATA = {
   },
 }
 
-const normalizeRoute = (path) => (path === '/compras' ? '/armazem' : path)
+const normalizeRoute = (path) => {
+  if (path === '/compras') return '/armazem'
+  if (path === '/pedidos_ifood') return '/pedidos'
+  return path
+}
 
 const getInitialRoute = () => {
   const path = normalizeRoute(window.location.pathname)
   if (path !== window.location.pathname) {
     window.history.replaceState({}, '', path)
-  }
-
-  if (path === '/') {
-    return '/login'
   }
 
   return path
@@ -1755,12 +1759,14 @@ export default function App() {
       document.title = 'Peça pela mesa · Restaurante'
     } else if (isPublicMenuRoute) {
       document.title = 'Cardápio Online · Restaurante'
+    } else if (route === '/') {
+      document.title = 'Delivery Fábrica · Tecnologia para restaurantes'
     } else if (!isAuthenticated) {
       document.title = 'Login · Restaurante'
     } else {
       document.title = `${pageTitle} · Restaurante`
     }
-  }, [isPresencialRoute, isPublicMesaRoute, isPublicMenuRoute, isAuthenticated, pageTitle])
+  }, [isPresencialRoute, isPublicMesaRoute, isPublicMenuRoute, isAuthenticated, pageTitle, route])
 
   const pageSubtitle = useMemo(() => {
     const subtitles = {
@@ -1778,12 +1784,19 @@ export default function App() {
       '/armazem': 'Estoque atual, movimentações e previsão de reposição',
       '/clientes': 'Base de clientes, segmentos e campanhas',
       '/crescimento': 'Vendas, finanças, recorrência e satisfação dos clientes',
-      '/pedidos_ifood': 'Integracoes com apps, canais externos e cadastro do cardapio online',
       '/whatsapp': 'Atendimento, automacoes e campanhas no WhatsApp',
     }
 
     return subtitles[route] || 'Controle central de pedidos'
   }, [route])
+
+  if (route === '/') {
+    return (
+      <Suspense fallback={null}>
+        <LandingPage />
+      </Suspense>
+    )
+  }
 
   if (isPresencialRoute) {
     return (
@@ -1858,23 +1871,25 @@ export default function App() {
             ×
           </button>
         </div>
-        <nav className="nav">
+        <nav className="nav" aria-label="Navegação dos módulos">
           {navGroups.filter((group) => group.paths.some((path) => podeAcessarRota(currentUser.role, path))).map((group) => (
             <div className="nav-group" key={group.label}>
               <span className="nav-group-label">{group.label}</span>
               {group.paths.map((path) => {
                 const routeItem = routes.find((item) => item.path === path)
                 if (!routeItem || !podeAcessarRota(currentUser.role, path)) return null
+                const Icon = routeItem.icon
                 return (
                   <button
                     key={routeItem.path}
                     className={`nav-item ${routeItem.path === route ? 'active' : ''}`}
                     data-route={routeItem.path}
                     type="button"
+                    aria-current={routeItem.path === route ? 'page' : undefined}
                     onClick={() => navigate(routeItem.path)}
                   >
-                    <span className="nav-icon">{routeItem.code}</span>
-                    {routeItem.label}
+                    <Icon className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
+                    {routeItem.navLabel || routeItem.label}
                   </button>
                 )
               })}
@@ -2089,7 +2104,6 @@ export default function App() {
               onDeleteCustomer={deleteCustomer}
             />
           )}
-          {rotaPermitida && route === '/pedidos_ifood' && <Pedidos_Ifood marketplaceData={dashboardData.marketplaceData} />}
           {rotaPermitida && route === '/whatsapp' && (
             <WhatsApp
               onFetchStatus={fetchWhatsappStatus}

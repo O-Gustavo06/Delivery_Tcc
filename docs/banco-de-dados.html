@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Schema, tabelas, chaves e relações de banco do Delivery TCC.">
+  <title>Banco de dados | Delivery TCC</title>
+  <link rel="stylesheet" href="./documentacao.css">
+  <script src="./documentacao.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Navegação da documentação">
+    <a class="brand" href="./index.html">Delivery TCC<small>Documentação do sistema</small></a>
+    <div class="nav-label">Visão do produto</div>
+    <nav>
+      <a href="./index.html">Início e escopo</a>
+      <a href="./funcionalidades.html">Funcionalidades</a>
+      <a href="./fluxos-regras.html">Fluxos e regras</a>
+    </nav>
+    <div class="nav-label">Referência técnica</div>
+    <nav>
+      <a href="./documentacao-tecnica.html">Arquitetura e código</a>
+      <a href="./apis-integracoes.html">APIs e integrações</a>
+      <a href="./curls.html">Requisições HTTP / cURL</a>
+      <a href="./banco-de-dados.html">Banco de dados</a>
+      <a href="./instalacao-configuracao.html">Instalação e manutenção</a>
+    </nav>
+    <p class="sidebar-note">Referência derivada do código e da configuração presentes neste repositório.</p>
+  </aside>
+  <div class="site">
+    <header class="topbar">
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Abrir menu">Menu</button>
+      <span class="topbar-label">Referência técnica</span>
+      <span class="topbar-meta">Banco de dados</span>
+    </header>
+    <div class="page-layout">
+      <main>
+        <p class="eyebrow">Persistência</p>
+        <h1>Banco de dados</h1>
+        <p class="lead">O schema é apresentado em duas camadas: DDL inicial carregado pelo Docker e tabelas/campos adicionados por migrations posteriores. Isso evita tratar um snapshot antigo como se fosse o schema consolidado atual.</p>
+
+        <h2>SGBD e fontes do schema</h2>
+        <p>O compose raiz usa MariaDB 11 para a aplicação; o container recebe o script <code>backend/docker/mysql-init/01-estudos.sql</code> na primeira inicialização e cria o database <code>estudos</code>. Migrations Laravel complementam e evoluem as estruturas. Há também um arquivo <code>backend/database/database.sqlite</code> no repositório, mas sua presença não comprova que ele seja a conexão do ambiente Docker.</p>
+        <div class="callout warning">
+          <strong>Não é possível garantir o schema ativo apenas pelos arquivos.</strong>
+          <p>As tabelas abaixo descrevem DDL e migrations versionados, não o estado de uma instância executando. Antes de uma alteração, confira a conexão e o resultado de <code>php artisan migrate:status</code>.</p>
+        </div>
+        <p>O DDL inicial contém as tabelas centrais e parte das tabelas Laravel. Migrations posteriores adicionam compras, promoção, WhatsApp, fiscal, pós-venda, fila, push e snapshots. Uma migration também remove tabelas legadas de autenticação durante o método <code>up()</code>.</p>
+
+        <h2>Diagrama lógico simplificado</h2>
+        <pre><code>empresa ──┬── categoria ── produto ──┬── item_pedido ── pedido ──┬── pagamento ── transacao_pagamento
+          │                          └── produto_ingrediente ── ingrediente ── estoque_movimento
+          ├── mesa ── comanda ────────────────────────────────┘
+          └── usuario ── cliente / entregador                    │
+                                                               entrega ── rota_entrega ── rota_entrega_item
+                                                                  │
+                                                                  └── fechamento_caixa_entregador
+
+pedido ── avaliacao / push_subscription / pos_venda
+empresa ── compra ── compra_item ── ingrediente
+empresa ── whatsapp_instancia ── whatsapp_mensagem
+empresa ── promocao ── promocao_produto / promocao_categoria / promocao_utilizacao
+empresa ── empresa_fiscal; produto ── produto_fiscal; documento_fiscal ── pedido / compra</code></pre>
+        <p class="source">O desenho resume FKs declaradas em <a href="../backend/docker/mysql-init/01-estudos.sql">01-estudos.sql</a> e migrations. É uma vista simplificada e não substitui constraints específicas listadas abaixo.</p>
+
+        <h2>Tabelas de domínio no DDL inicial</h2>
+        <p>Notação: <code>!</code> = NOT NULL; <code>?</code> = nullable ou nullable pelo DDL; <code>AI</code> = auto incremento; <code>PK</code> = chave primária; <code>UK</code> = unique. Nos casos em que o DDL não declara <code>ON DELETE</code>, nenhuma ação de exclusão é indicada aqui.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tabela</th><th>Campos e tipos do dump</th><th>Chaves, índices e integridade</th></tr></thead>
+            <tbody>
+              <tr><td><code>empresa</code><br>01-estudos.sql:232–245</td><td><code>id_empresa bigint(20)! AI</code>; <code>nm_empresa varchar(200)!</code>; <code>cnpj varchar(10)!</code>; <code>chave_pix varchar(150)?</code>; <code>config_taxas_km longtext?</code> (JSON CHECK); <code>dt_cadastro datetime?=current_timestamp</code>; <code>dt_atualizacao datetime?=current_timestamp ON UPDATE</code>.</td><td>PK <code>id_empresa</code>; UK <code>cnpj</code>.</td></tr>
+              <tr><td><code>usuario</code><br>:919–929</td><td><code>id_usuario bigint(20)! AI</code>; <code>nm_usuario varchar(150)!</code>; <code>email varchar(150)!</code>; <code>senha_hash varchar(255)!</code>; <code>perfil enum(ADMIN, GERENTE, CLIENTE, ENTREGADOR, ATENDENTE)!</code>; <code>fl_ativo tinyint(1)?=1</code>; <code>dt_cadastro datetime?=current_timestamp</code>; <code>dt_atualizacao datetime?=current_timestamp ON UPDATE</code>.</td><td>PK <code>id_usuario</code>; UK <code>email</code>.</td></tr>
+              <tr><td><code>perfil</code><br>:696–710</td><td><code>id_perfil bigint(20)! AI</code>; <code>nm_perfil varchar(50)!</code>; <code>ds_perfil varchar(200)?</code>; <code>permissoes_json longtext?</code> (JSON CHECK); <code>fl_ativo tinyint(1)?=1</code>; <code>dt_cadastro datetime?=current_timestamp</code>.</td><td>PK <code>id_perfil</code>; UK <code>nm_perfil</code>.</td></tr>
+              <tr><td><code>cliente</code><br>:141–156</td><td><code>id_cliente bigint(20)! AI</code>; <code>id_usuario bigint(20)!</code>; <code>telefone varchar(20)?</code>; <code>cpf varchar(14)?</code>; <code>dt_cadastro datetime?=current_timestamp</code>.</td><td>PK; UK em <code>id_usuario</code>, <code>cpf</code>, <code>telefone</code>; FK usuário com cascade.</td></tr>
+              <tr><td><code>entregador</code><br>:304–328</td><td><code>id_entregador bigint(20)! AI</code>; <code>id_usuario bigint(20)!</code>; <code>cpf varchar(14)?</code>; <code>telefone varchar(20)?</code>; <code>fl_online tinyint(1)?=0</code>; <code>latitude decimal(10,8)?</code>; <code>longitude decimal(11,8)?</code>; <code>veiculo_tipo varchar(50)?</code>; <code>codigo_pareamento varchar(20)?</code>; <code>codigo_pareamento_expira_em timestamp?</code>; <code>dt_ultima_localizacao datetime?</code>; <code>dt_cadastro datetime?=current_timestamp</code>; <code>dt_atualizacao datetime?=current_timestamp ON UPDATE</code>.</td><td>PK; UK <code>id_usuario</code>, <code>cpf</code>, <code>codigo_pareamento</code>; FK usuário com cascade.</td></tr>
+              <tr><td><code>categoria</code><br>:110–127</td><td><code>id_categoria bigint(20)! AI</code>; <code>id_empresa bigint(20)!</code>; <code>nm_categoria varchar(100)!</code>; <code>ds_categoria text?</code>; <code>fl_ativa tinyint(1)?=1</code>; <code>nr_ordem int(11)?=0</code>; <code>dt_cadastro datetime?=current_timestamp</code>.</td><td>PK; índice/FK <code>id_empresa</code> → empresa, cascade.</td></tr>
+              <tr><td><code>produto</code><br>:759–780</td><td><code>id_produto bigint(20)! AI</code>; <code>id_empresa bigint(20)!</code>; <code>id_categoria bigint(20)!</code>; <code>nm_produto varchar(150)!</code>; <code>ds_produto text?</code>; <code>vl_preco_base decimal(10,2)!</code>; <code>tempo_preparo_min int(11)?</code>; <code>fl_ativo tinyint(1)?=1</code>; <code>url_imagem varchar(500)?</code>; <code>dt_cadastro datetime?=current_timestamp</code>; <code>dt_atualizacao datetime?=current_timestamp ON UPDATE</code>.</td><td>PK; índices/FKs para empresa e categoria; sem ação ON DELETE no dump.</td></tr>
+              <tr><td><code>ingrediente</code><br>:434–448</td><td><code>id_ingrediente bigint(20)! AI</code>; <code>id_empresa bigint(20)!</code>; <code>nm_ingrediente varchar(150)!</code>; <code>unidade varchar(20)!</code>; <code>fl_ativo tinyint(1)?=1</code>; <code>dt_cadastro datetime?=current_timestamp</code>.</td><td>PK; índice/FK empresa com cascade. Campos adicionais posteriores são descritos em “Evolução”.</td></tr>
+              <tr><td><code>produto_ingrediente</code><br>:796–812</td><td><code>id_produto_ingrediente bigint(20)! AI</code>; <code>id_produto bigint(20)!</code>; <code>id_ingrediente bigint(20)!</code>; <code>qtde decimal(10,3)!</code>; <code>unidade varchar(20)!</code>.</td><td>PK; UK composto produto/ingrediente; índice ingrediente; FKs produto e ingrediente com cascade.</td></tr>
+              <tr><td><code>estoque_movimento</code><br>:343–358</td><td><code>id_movimento bigint(20)! AI</code>; <code>id_ingrediente bigint(20)!</code>; <code>tipo enum(ENTRADA, SAIDA, AJUSTE)!</code>; <code>qtde decimal(10,3)!</code>; <code>custo_unitario decimal(10,2)?</code>; <code>ds_motivo varchar(255)?</code>; <code>dt_movimento datetime?=current_timestamp</code>.</td><td>PK; índice/FK ingrediente com cascade.</td></tr>
+              <tr><td><code>mesa</code><br>:557–573</td><td><code>id_mesa bigint(20)! AI</code>; <code>id_empresa bigint(20)!</code>; <code>nr_mesa int(11)!</code>; <code>status_ocupacao enum(LIVRE, OCUPADA, RESERVADA)?=LIVRE</code>; <code>qr_code_token varchar(100)?</code>; <code>capacidade int(11)?=4</code>; <code>dt_cadastro datetime?=current_timestamp</code>.</td><td>PK; UK composto empresa/número e UK QR; FK empresa.</td></tr>
+              <tr><td><code>comanda</code><br>:172–187</td><td><code>id_comanda bigint(20) unsigned! AI</code>; <code>id_mesa bigint(20)!</code>; <code>status enum(ABERTA, AGUARDANDO_PAGAMENTO, PAGA, CANCELADA)!=ABERTA</code>; <code>forma_pagamento enum(PIX, CARTAO, DINHEIRO)?</code>; <code>id_usuario_confirmou bigint(20)?</code>; <code>dt_fechamento timestamp?</code>; <code>dt_cadastro timestamp!=current_timestamp</code>; <code>dt_atualizacao timestamp!=current_timestamp ON UPDATE</code>.</td><td>PK; índices/FKs mesa e usuário confirmador.</td></tr>
+              <tr><td><code>pedido</code><br>:648–678</td><td><code>id_pedido bigint(20)! AI</code>; <code>id_empresa bigint(20)!</code>; <code>id_cliente bigint(20)!</code>; <code>id_mesa bigint(20)?</code>; <code>id_comanda bigint(20) unsigned?</code>; <code>codigo_qr varchar(100)?</code>; <code>tipo_pedido enum(MESA, DELIVERY, BALCAO)!</code>; <code>nr_pedido_delivery int unsigned?</code>; <code>canal_origem enum(LOJA, IFOOD, 99FOOD, ONLINE)?=LOJA</code>; <code>status enum(PENDENTE, CONFIRMADO, PREPARANDO, PRONTO, ENTREGANDO, FINALIZADO, CANCELADO)!=PENDENTE</code>; <code>motivo_cancelamento text?</code>; <code>vl_total decimal(12,2)!</code>; <code>vl_taxa_entrega decimal(10,2)?=0</code>; <code>ds_observacao text?</code>; <code>dt_pedido datetime?=current_timestamp</code>; <code>dt_conclusao datetime?</code>; <code>dt_atualizacao datetime?=current_timestamp ON UPDATE</code>.</td><td>PK; UK QR; índices empresa/cliente/mesa/comanda; FKs para empresa, cliente, mesa e comanda.</td></tr>
+              <tr><td><code>item_pedido</code><br>:463–481</td><td><code>id_item_pedido bigint(20)! AI</code>; <code>id_pedido bigint(20)!</code>; <code>id_produto bigint(20)!</code>; <code>nr_quantidade int(11)!</code>; <code>vl_preco_unitario decimal(10,2)!</code>; <code>vl_subtotal decimal(12,2)!</code>; <code>adicionais_json longtext?</code> (JSON CHECK); <code>dt_cadastro datetime?=current_timestamp</code>.</td><td>PK; índices/FKs pedido e produto; FK pedido cascade.</td></tr>
+              <tr><td><code>pagamento</code><br>:614–632</td><td><code>id_pagamento bigint(20)! AI</code>; <code>id_pedido bigint(20)!</code>; <code>forma enum(PIX, CARTAO, DINHEIRO)!</code>; <code>troco_para decimal(10,2)?</code>; <code>status enum(PENDENTE, APROVADO, RECUSADO, ESTORNADO, CANCELADO)!=PENDENTE</code>; <code>vl_total decimal(12,2)!</code>; <code>vl_desconto decimal(12,2)?=0</code>; <code>vl_final decimal(12,2)!</code>; <code>dt_cadastro datetime?=current_timestamp</code>; <code>dt_atualizacao datetime?=current_timestamp ON UPDATE</code>.</td><td>PK; UK <code>id_pedido</code>; FK pedido cascade.</td></tr>
+              <tr><td><code>transacao_pagamento</code><br>:886–903</td><td><code>id_transacao bigint(20)! AI</code>; <code>id_pagamento bigint(20)!</code>; <code>provedor varchar(100)?</code>; <code>nsu varchar(100)?</code>; <code>autorizacao varchar(100)?</code>; <code>bandeira varchar(50)?</code>; <code>parcelas int(11)?</code>; <code>status enum(PENDENTE, APROVADA, RECUSADA, ESTORNADA, CANCELADA)!=PENDENTE</code>; <code>payload_json longtext?</code> (JSON CHECK); <code>dt_cadastro datetime?=current_timestamp</code>.</td><td>PK; índice/FK pagamento cascade.</td></tr>
+              <tr><td><code>entrega</code><br>:262–286</td><td><code>id_entrega bigint(20)! AI</code>; <code>id_pedido bigint(20)!</code>; <code>id_entregador bigint(20)?</code>; <code>codigo_confirmacao_entrega varchar(20)?</code>; <code>status_entrega enum(AGUARDANDO, COLETADO, EM_ROTA, ENTREGUE, CANCELADA)?=AGUARDANDO</code>; <code>latitude_coleta decimal(10,8)?</code>; <code>longitude_coleta decimal(11,8)?</code>; <code>latitude_destino decimal(10,8)?</code>; <code>longitude_destino decimal(11,8)?</code>; <code>horario_saida datetime?</code>; <code>horario_chegada datetime?</code>; <code>rota_json longtext?</code> (JSON CHECK); <code>distancia_km decimal(8,2)?</code>; <code>tempo_estimado_min int(11)?</code>; <code>dt_cadastro datetime?=current_timestamp</code>; <code>dt_atualizacao datetime?=current_timestamp ON UPDATE</code>.</td><td>PK; UK <code>id_pedido</code>; índice entregador; FKs pedido/entregador.</td></tr>
+              <tr><td><code>rota_entrega</code><br>:826–841</td><td><code>id_rota_entrega bigint(20) unsigned! AI</code>; <code>id_entregador bigint(20)!</code>; <code>status enum(MONTANDO, EM_ANDAMENTO, CONCLUIDA, CANCELADA)!=MONTANDO</code>; <code>ordem_otimizada_json longtext?</code> (JSON CHECK); <code>dt_cadastro timestamp!=current_timestamp</code>; <code>dt_atualizacao timestamp!=current_timestamp ON UPDATE</code>.</td><td>PK; índice/FK entregador.</td></tr>
+              <tr><td><code>rota_entrega_item</code><br>:855–871</td><td><code>id_rota_entrega_item bigint(20) unsigned! AI</code>; <code>id_rota_entrega bigint(20) unsigned!</code>; <code>id_entrega bigint(20)!</code>; <code>ordem_sequencia int unsigned!</code>; <code>dt_entregue timestamp?</code>; <code>dt_cadastro timestamp!=current_timestamp</code>.</td><td>PK; UK composto rota/entrega; índice entrega; FKs rota e entrega cascade.</td></tr>
+              <tr><td><code>fechamento_caixa_entregador</code><br>:402–419</td><td><code>id_fechamento bigint(20) unsigned! AI</code>; <code>id_entregador bigint(20)!</code>; <code>dt_referencia date!</code>; <code>qtd_entregas int unsigned!=0</code>; <code>vl_total_taxas decimal(12,2)!=0</code>; <code>vl_dinheiro_recebido decimal(12,2)!=0</code>; <code>status_pagamento enum(PENDENTE, PAGO)!=PENDENTE</code>; <code>dt_fechamento timestamp?</code>; <code>dt_cadastro timestamp!=current_timestamp</code>.</td><td>PK; UK entregador/data; FK entregador.</td></tr>
+              <tr><td><code>avaliacao</code><br>:25–38</td><td><code>id_avaliacao bigint(20)! AI</code>; <code>id_pedido bigint(20)!</code>; <code>id_cliente bigint(20)!</code>; <code>id_entregador bigint(20)?</code>; <code>nota tinyint(4)!</code>; <code>ds_comentario text?</code>; <code>dt_cadastro datetime?=current_timestamp</code>.</td><td>PK; índices/FKs para pedido, cliente, entregador; CHECK nota entre 1 e 5.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Tabelas adicionadas por migrations</h2>
+        <p>As migrations abaixo introduzem tabelas ausentes no DDL inicial. Tipo e restrição seguem o Blueprint Laravel; <code>!</code> indica não nullable e <code>?</code> nullable. Para timestamps do Laravel, considere os nomes e a nulabilidade explicitados na migration.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tabela / migration</th><th>Campos</th><th>Constraints e índices</th></tr></thead>
+            <tbody>
+              <tr><td><code>dashboard_snapshots</code><br><code>2026_08_03_200000</code></td><td><code>id</code> PK; <code>slug string!</code>; <code>payload_json json?</code>; timestamps Laravel.</td><td>Unique <code>slug</code>.</td></tr>
+              <tr><td><code>compra</code><br><code>2026_08_22_000002</code></td><td><code>id_compra id</code>; <code>id_empresa bigInteger!</code>; <code>id_usuario bigInteger!</code>; <code>ds_descricao string(255)?</code>; <code>nm_fornecedor string(150)?</code>; <code>vl_total decimal(12,2)!=0</code>; <code>dt_compra dateTime!</code>; <code>dt_cadastro dateTime!=current</code>.</td><td>FK empresa cascade; usuário restrict.</td></tr>
+              <tr><td><code>compra_item</code><br><code>2026_08_22_000003</code></td><td><code>id_compra_item id</code>; <code>id_compra unsignedBigInteger!</code>; <code>id_ingrediente bigInteger!</code>; <code>qtde decimal(10,3)!</code>; <code>vl_unitario decimal(10,2)!</code>; <code>vl_subtotal decimal(12,2)!</code>.</td><td>FK compra cascade; ingrediente restrict.</td></tr>
+              <tr><td><code>mesa_fila_espera</code><br><code>2026_08_29_000002</code></td><td><code>id_fila_espera id</code>; <code>id_empresa bigInteger!</code>; <code>nm_cliente string(150)!</code>; <code>nr_pessoas unsignedSmallInteger!</code>; <code>dt_cadastro timestamp!=current</code>.</td><td>FK empresa; sem ação de delete declarada.</td></tr>
+              <tr><td><code>push_subscription</code><br><code>2026_08_29_000003</code></td><td><code>id_push_subscription id</code>; <code>id_pedido bigInteger!</code>; <code>endpoint text!</code>; <code>chave_p256dh string(255)!</code>; <code>chave_auth string(255)!</code>; <code>dt_cadastro timestamp!=current</code>.</td><td>FK pedido cascade.</td></tr>
+              <tr><td><code>whatsapp_instancia</code><br><code>2026_08_30_000001</code></td><td><code>id_whatsapp_instancia id</code>; <code>id_empresa bigInteger!</code>; <code>nm_instancia string(100)!</code>; <code>token_instancia string(255)?</code>; <code>status_conexao string(20)!=close</code>; <code>nr_telefone string(20)?</code>; <code>fl_webhook_configurado boolean!=false</code>; <code>dt_conectado dateTime?</code>; <code>configuracoes json?</code>; <code>dt_cadastro</code>/<code>dt_atualizacao dateTime!=current</code>.</td><td>FK empresa cascade; unique nome e empresa.</td></tr>
+              <tr><td><code>whatsapp_mensagem</code><br><code>2026_08_30_000002</code></td><td><code>id_whatsapp_mensagem id</code>; <code>id_whatsapp_instancia unsignedBigInteger!</code>; <code>id_cliente bigInteger?</code>; <code>direcao enum(ENTRADA,SAIDA)!</code>; <code>telefone string(20)!</code>; <code>conteudo text?</code>; <code>tipo string(30)!=texto</code>; <code>id_externo string(100)?</code>; <code>status_envio string(20)?</code>; <code>dt_mensagem dateTime!</code>; <code>dt_cadastro dateTime!=current</code>.</td><td>FK instância cascade; cliente set null; índice composto instância/telefone. Migrations posteriores adicionam <code>nome_contato string(100)?</code> e <code>id_pos_venda unsignedBigInteger?</code> (FK pós-venda null on delete).</td></tr>
+              <tr><td><code>promocao</code><br><code>2026_10_19_000001</code></td><td><code>id_promocao bigIncrements</code>; <code>id_empresa bigInteger!</code>; <code>tipo string(20)!</code>; <code>nome string(120)!</code>; <code>codigo string(50)?</code>; <code>tipo_desconto string(20)!</code>; <code>valor_desconto decimal(10,2)!</code>; <code>valor_minimo_pedido decimal(10,2)!=0</code>; <code>limite_utilizacoes</code>/<code>limite_por_cliente unsignedInteger?</code>; <code>dt_inicio dateTime!</code>; <code>dt_fim dateTime?</code>; <code>fl_ativa boolean!=true</code>; timestamps.</td><td>FK empresa cascade; unique empresa/código; índice empresa/tipo/ativa/vigência.</td></tr>
+              <tr><td><code>promocao_produto</code>, <code>promocao_categoria</code></td><td>Chaves <code>id_promocao unsignedBigInteger!</code> e <code>id_produto</code> ou <code>id_categoria bigInteger!</code>.</td><td>PK composta; FKs para promoção e produto/categoria cascade.</td></tr>
+              <tr><td><code>promocao_utilizacao</code></td><td><code>id_promocao_utilizacao bigIncrements</code>; <code>id_promocao unsignedBigInteger!</code>; <code>id_pedido</code>/<code>id_cliente bigInteger!</code>; <code>vl_desconto decimal(10,2)!</code>; <code>cd_aplicado string(50)?</code>; <code>dt_utilizacao dateTime!</code>.</td><td>FK pedido cascade; FKs promoção/cliente sem ação explícita; índice promoção/cliente.</td></tr>
+              <tr><td><code>pos_venda</code><br><code>2026_10_20_000002</code></td><td><code>id_pos_venda id</code>; <code>id_pedido bigInteger?</code>; <code>id_comanda unsignedBigInteger?</code>; <code>id_cliente bigInteger?</code>; <code>telefone string(20)?</code>; <code>status string(24)!=AGENDADA</code>; <code>nota unsignedTinyInteger?</code>; <code>ds_comentario text?</code>; <code>dt_envio_previsto</code>/<code>dt_enviado</code>/<code>dt_resposta dateTime?</code>; timestamps Laravel.</td><td>FKs pedido/comanda/cliente null on delete; unique pedido e comanda; índices status/envio e cliente/envio.</td></tr>
+              <tr><td><code>produto_fiscal</code><br><code>2026_11_11_000001</code></td><td><code>id_produto bigInteger!</code>; <code>ncm string(8)?</code>; <code>cest string(7)?</code>; <code>cfop string(4)?</code>; <code>cst_csosn string(3)?</code>; <code>origem string(1)?</code>; <code>aliquota_icms</code>, <code>aliquota_pis</code>, <code>aliquota_cofins</code>, <code>aliquota_ipi decimal(7,4)?</code>; <code>informacoes_adicionais text?</code>; <code>dt_atualizacao dateTime!=current</code>.</td><td>PK/FK <code>id_produto</code>, cascade.</td></tr>
+              <tr><td><code>empresa_fiscal</code><br><code>2026_11_11_000001</code></td><td><code>id_empresa bigInteger!</code>; <code>regime string(30)?</code>; <code>uf string(2)?</code>; <code>inscricao_estadual string(30)?</code>; <code>dt_atualizacao dateTime!=current</code>.</td><td>PK/FK <code>id_empresa</code>, cascade.</td></tr>
+              <tr><td><code>documento_fiscal</code><br><code>2026_11_11_000001</code></td><td><code>id_documento_fiscal id</code>; <code>id_empresa bigInteger!</code>; <code>id_pedido bigInteger?</code>; <code>id_compra unsignedBigInteger?</code>; <code>modelo string(4)!</code>; <code>direcao string(7)!</code>; <code>status string(20)!=RASCUNHO</code>; <code>contexto_fiscal json!</code>; <code>itens json!</code>; <code>tributos json?</code>; <code>chave_acesso string(44)?</code>; <code>protocolo string(100)?</code>; <code>mensagem_status text?</code>; <code>caminho_xml</code>/<code>caminho_danfe string?</code>; <code>dt_cadastro</code>/<code>dt_atualizacao dateTime!=current</code>.</td><td>FK empresa/pedido/compra restrict; índice empresa/status/direção.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">Fontes: migrations nomeadas nas linhas da tabela em <a href="../backend/database/migrations/">backend/database/migrations/</a>. Os tipos acima descrevem as declarações encontradas, não tipos retornados por uma introspecção do servidor.</p>
+
+        <h2>Tabelas de suporte e Laravel</h2>
+        <p>O DDL inicial também declara estruturas de infraestrutura. Campos são listados abaixo em forma compacta; <code>?</code> indica nullable no DDL.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tabela</th><th>Campos</th><th>Chaves e índices</th></tr></thead>
+            <tbody>
+              <tr><td><code>migrations</code></td><td><code>id int unsigned AI</code>; <code>migration varchar(255)</code>; <code>batch int</code>.</td><td>PK id.</td></tr>
+              <tr><td><code>cache</code></td><td><code>key varchar(255)</code>; <code>value mediumtext</code>; <code>expiration int</code>.</td><td>PK key; índice expiration.</td></tr>
+              <tr><td><code>cache_locks</code></td><td><code>key varchar(255)</code>; <code>owner varchar(255)</code>; <code>expiration int</code>.</td><td>PK key; índice expiration.</td></tr>
+              <tr><td><code>jobs</code></td><td><code>id bigint unsigned AI</code>; <code>queue varchar(255)</code>; <code>payload longtext</code>; <code>attempts tinyint unsigned</code>; <code>reserved_at int unsigned?</code>; <code>available_at int unsigned</code>; <code>created_at int unsigned</code>.</td><td>PK id; índice queue.</td></tr>
+              <tr><td><code>job_batches</code></td><td><code>id varchar(255)</code>; <code>name varchar(255)</code>; <code>total_jobs int</code>; <code>pending_jobs int</code>; <code>failed_jobs int</code>; <code>failed_job_ids longtext</code>; <code>options mediumtext?</code>; <code>cancelled_at int?</code>; <code>created_at int</code>; <code>finished_at int?</code>.</td><td>PK id.</td></tr>
+              <tr><td><code>failed_jobs</code></td><td><code>id bigint unsigned AI</code>; <code>uuid varchar(255)</code>; <code>connection text</code>; <code>queue text</code>; <code>payload longtext</code>; <code>exception longtext</code>; <code>failed_at timestamp=current_timestamp</code>.</td><td>PK id; unique uuid.</td></tr>
+              <tr><td><code>personal_access_tokens</code></td><td><code>id bigint unsigned AI</code>; <code>tokenable_type varchar(255)</code>; <code>tokenable_id bigint unsigned</code>; <code>name text</code>; <code>token varchar(64)</code>; <code>abilities text?</code>; <code>last_used_at timestamp?</code>; <code>expires_at timestamp?</code>; <code>created_at timestamp?</code>; <code>updated_at timestamp?</code>.</td><td>PK id; unique token; índices tokenable_type/tokenable_id e expires_at.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">DDL: <a href="../backend/docker/mysql-init/01-estudos.sql">01-estudos.sql</a>:60–95, 373–387, 497–542, 589–598, 724–742.</p>
+        <p>As migrations Laravel inicialmente criam <code>users</code>, <code>password_reset_tokens</code> e <code>sessions</code>, mas a migration <code>2026_08_16_000001_drop_legacy_laravel_users_tables</code> remove essas tabelas no método <code>up()</code>; a definição no método <code>down()</code> existe para reversão. O modelo ativo <code>App\Models\User</code> usa a tabela <code>usuario</code>, conforme <a href="../backend/app/Modelos/User.php">backend/app/Modelos/User.php</a>.</p>
+        <p>As tabelas removidas no <code>up()</code> foram originalmente definidas como: <code>users(id, name, email unique, email_verified_at?, password, remember_token?, created_at?, updated_at?)</code>; <code>password_reset_tokens(email PK, token, created_at?)</code>; <code>sessions(id PK, user_id? index, ip_address?, user_agent?, payload, last_activity index)</code>. Não representam o fim normal da cadeia de migrations.</p>
+
+        <h2>Alterações incrementais e diferenças entre fontes</h2>
+        <p>As colunas abaixo são evoluções de migrations. Algumas também aparecem no DDL inicial porque o dump foi atualizado depois dessas migrations; outras não aparecem no dump e dependem da execução das migrations para existir.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tabela</th><th>Alteração incremental</th><th>Fonte</th></tr></thead>
+            <tbody>
+              <tr><td><code>ingrediente</code></td><td><code>qtd_atual decimal(12,3) NOT NULL DEFAULT 0</code>; sem FK/índice declarado. Ausente no DDL inicial.</td><td><code>2026_08_22_000001_add_qtd_atual_to_ingrediente_table.php:11–15</code></td></tr>
+              <tr><td><code>pedido</code></td><td><code>codigo_qr string(100)?</code>, unique; <code>canal_origem enum(LOJA, IFOOD, 99FOOD)</code> default LOJA, depois alterado para incluir ONLINE; <code>id_comanda unsignedBigInteger?</code> FK para comanda; <code>nr_pedido_delivery unsignedInteger?</code>; <code>motivo_cancelamento text?</code>; <code>ds_nota_pedido text?</code>; <code>dt_ultimo_acrescimo timestamp?</code>; <code>nr_acrescimos unsignedInteger! DEFAULT 0</code>; <code>idempotency_key string(36)?</code> unique; <code>telefone_contato string(20)?</code>. Índice composto <code>(tipo_pedido,nr_pedido_delivery)</code>.</td><td>Migrations 2026-08-15-000001, 000007, 000011, 000014–000016; 2026-08-22-000004; 2026-10-06-000002; 2026-10-07-000001; 2026-10-20-000003.</td></tr>
+              <tr><td><code>pagamento</code></td><td><code>troco_para decimal(10,2)?</code>.</td><td><code>2026_08_15_000003_add_troco_para_to_pagamento_table.php:11–14</code></td></tr>
+              <tr><td><code>entrega</code></td><td><code>codigo_confirmacao_entrega string(20)?</code>.</td><td><code>2026_08_15_000002_add_codigo_confirmacao_to_entrega_table.php:11–14</code></td></tr>
+              <tr><td><code>entregador</code></td><td><code>cpf</code> torna-se nullable; adiciona <code>codigo_pareamento string(20)?</code> unique e <code>codigo_pareamento_expira_em timestamp?</code>.</td><td>Migrations <code>2026_08_15_000008</code> e <code>000009</code>.</td></tr>
+              <tr><td><code>cliente</code></td><td><code>telefone</code> recebe unique; depois adiciona <code>telefone_normalizado string(20)?</code> unique e <code>id_cliente_principal bigInteger?</code> FK autorreferente com null on delete.</td><td><code>2026_08_15_000012</code>; <code>2026_10_20_000001_normalize_customer_phone_identity.php:12–17, 95–97</code>.</td></tr>
+              <tr><td><code>empresa</code></td><td><code>chave_pix string(150)?</code>; <code>fl_aberto boolean NOT NULL DEFAULT true</code>.</td><td><code>2026_08_15_000013</code>; <code>2026_08_29_000001:11–15</code>.</td></tr>
+              <tr><td><code>mesa</code></td><td><code>fl_ativa boolean NOT NULL DEFAULT true</code>.</td><td><code>2026_11_12_000001_add_fl_ativa_to_mesa.php:11–13</code>.</td></tr>
+              <tr><td><code>transacao_pagamento</code></td><td>Unique composto nomeado <code>(provedor, nsu)</code>.</td><td><code>2026_10_07_000001_add_online_order_idempotency_and_payment_indexes.php:16–18</code>.</td></tr>
+              <tr><td><code>canal_origem</code></td><td>Migration inicial inclui <code>LOJA, IFOOD, 99FOOD</code>; migração posterior adiciona <code>ONLINE</code>. O dump já representa a enumeração com ONLINE.</td><td><code>2026_08_15_000007</code>; <code>2026_08_15_000015_add_online_to_canal_origem_enum.php:8–14</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><code>Codigodobanco.md</code> é um snapshot anterior e diverge do dump em campos de pedido, pagamento, entrega, entregador, cliente e empresa. Exemplo: o dump contém <code>pedido.id_comanda</code>, <code>codigo_qr</code>, <code>nr_pedido_delivery</code> e <code>canal_origem</code>, ausentes no trecho antigo do Markdown. Use migrations e init SQL como fontes do repositório e confira ambiente real antes de migrar.</p>
+        <p class="source">Referências: <a href="../backend/database/migrations/">backend/database/migrations/</a>, <a href="../backend/docker/mysql-init/01-estudos.sql">backend/docker/mysql-init/01-estudos.sql</a>, <a href="../Codigodobanco.md">Codigodobanco.md</a> e <a href="../backend/CLAUDE.md">backend/CLAUDE.md</a>.</p>
+
+        <h2>Views, functions, procedures, triggers e SQL importante</h2>
+        <p>Não foram encontradas declarações <code>CREATE VIEW</code>, <code>CREATE FUNCTION</code>, <code>CREATE PROCEDURE</code> ou <code>CREATE TRIGGER</code> nos arquivos SQL versionados do backend. Isso não comprova ausência desses objetos em um banco externo já provisionado.</p>
+        <p>Consultas relevantes do domínio são compostas principalmente via Eloquent/Query Builder nos controllers e serviços. O roteiro de estoque usa tabela de movimentos e atualiza o saldo do ingrediente transacionalmente; idempotência do pedido depende de chave unique; webhook de pagamento usa lookup por ID da transação ou referência externa. Essas regras estão descritas em <a href="./fluxos-regras.html">Fluxos e regras</a>, não como rotinas armazenadas.</p>
+
+        <h2>Integridade e dependências</h2>
+        <ul>
+          <li>Pedido referencia empresa, cliente e, quando aplicável, mesa/comanda; itens de pedido pertencem a pedido e apontam para produto.</li>
+          <li>Pagamento é único por pedido no DDL inicial; transações de pagamento pertencem a pagamento.</li>
+          <li>Entrega é única por pedido no DDL inicial e pode referenciar entregador; rota agrega itens que apontam para entregas.</li>
+          <li>Produto liga-se a categoria e empresa; composição ingrediente/produto usa unique composto.</li>
+          <li>Compra contém itens e gera movimentos de estoque; promoção é associada a produto/categoria e uso registra pedido/cliente.</li>
+          <li>Constraints <code>ON DELETE</code> são listadas por tabela quando aparecem no SQL/migration. Para outras FKs não se presume cascata.</li>
+        </ul>
+        <footer class="page-footer">Antes de migration em ambiente persistente, confirme estado com <code>php artisan migrate:status</code> e faça backup de banco/arquivos fiscais.</footer>
+      </main>
+      <aside class="toc" data-toc aria-label="Índice da página"><h2>Nesta página</h2></aside>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Varredura de chamadas HTTP e exemplos cURL seguros para integrações do Delivery TCC.">
+  <title>Requisições HTTP / cURL | Delivery TCC</title>
+  <link rel="stylesheet" href="./documentacao.css">
+  <script src="./documentacao.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Navegação da documentação">
+    <a class="brand" href="./index.html">Delivery TCC<small>Documentação do sistema</small></a>
+    <div class="nav-label">Visão do produto</div>
+    <nav>
+      <a href="./index.html">Início e escopo</a>
+      <a href="./funcionalidades.html">Funcionalidades</a>
+      <a href="./fluxos-regras.html">Fluxos e regras</a>
+    </nav>
+    <div class="nav-label">Referência técnica</div>
+    <nav>
+      <a href="./documentacao-tecnica.html">Arquitetura e código</a>
+      <a href="./apis-integracoes.html">APIs e integrações</a>
+      <a href="./curls.html">Requisições HTTP / cURL</a>
+      <a href="./banco-de-dados.html">Banco de dados</a>
+      <a href="./instalacao-configuracao.html">Instalação e manutenção</a>
+    </nav>
+    <p class="sidebar-note">Referência derivada do código e da configuração presentes neste repositório.</p>
+  </aside>
+  <div class="site">
+    <header class="topbar">
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Abrir menu">Menu</button>
+      <span class="topbar-label">Referência técnica</span>
+      <span class="topbar-meta">Requisições HTTP / cURL</span>
+    </header>
+    <div class="page-layout">
+      <main>
+        <p class="eyebrow">Inventário de requests</p>
+        <h1>Requisições HTTP e cURL</h1>
+        <p class="lead">A busca por chamadas nativas cURL foi separada das requisições HTTP realizadas por Laravel e pelo navegador. Os comandos abaixo são equivalentes de diagnóstico; não são chamadas cURL presentes no código-fonte.</p>
+
+        <h2>Resultado da varredura cURL</h2>
+        <div class="callout">
+          <strong>Nenhuma chamada explícita <code>curl_*</code> foi encontrada.</strong>
+          <p>As verificações por <code>curl_init</code>, <code>curl_exec</code>, <code>curl_setopt</code> e chamadas <code>curl_*</code> no backend próprio e na árvore <code>evolution-api/</code> não localizaram ocorrências. As aplicações web usam <code>fetch</code>; serviços PHP usam cliente HTTP Laravel. O transporte interno de uma biblioteca HTTP não equivale a uma chamada <code>curl_*</code> escrita pelo projeto.</p>
+        </div>
+        <p>Portanto, não há arquivo/linha de chamada cURL de produção para documentar como implementação existente. A tabela abaixo registra os requests HTTP externos encontrados e seus arquivos. Exemplos executáveis usam <code>curl.exe</code> (não o alias PowerShell <code>curl</code>) e credenciais placeholders.</p>
+
+        <h2>Testar uma requisição da API própria</h2>
+        <p>Use o formulário para enviar uma requisição diretamente à API Laravel do Delivery TCC. O endereço é informado separadamente e o caminho precisa começar com <code>/api/</code>; URLs externas e caminhos fora da API são recusados. O exemplo inicial consulta o cardápio público.</p>
+        <div class="callout warning">
+          <strong>Use uma instância de desenvolvimento ou homologação.</strong>
+          <p>GET é o método inicial. POST, PUT, PATCH e DELETE só são enviados depois de marcar a confirmação de alteração. Uma rota própria ainda pode iniciar integrações como parte do fluxo; evite rotas com efeitos financeiros ou envio de mensagens. O token Bearer é mantido somente na memória da página e não é salvo.</p>
+          <p>O navegador exige CORS. A configuração atual permite origens locais nas portas 5173 e 5174 (<code>backend/config/cors.php</code>); abrir o HTML como <code>file://</code> ou por uma origem não permitida pode bloquear a chamada. Para servir a documentação localmente, na raiz do repositório, use <code>php -S localhost:5173 -t docs</code> e abra <code>http://localhost:5173/curls.html</code> quando a porta estiver disponível.</p>
+        </div>
+        <div class="request-tester">
+          <form data-api-tester novalidate>
+            <div class="request-tester-grid">
+              <label class="request-tester-field" for="api-tester-base">
+                <span>Origem da API</span>
+                <input id="api-tester-base" name="base" type="url" value="http://localhost:8000" autocomplete="url" required>
+                <small>Somente esquema e host, sem <code>/api</code>.</small>
+              </label>
+              <label class="request-tester-field" for="api-tester-method">
+                <span>Método HTTP</span>
+                <select id="api-tester-method" name="method">
+                  <option value="GET" selected>GET</option>
+                  <option value="POST">POST</option>
+                  <option value="PUT">PUT</option>
+                  <option value="PATCH">PATCH</option>
+                  <option value="DELETE">DELETE</option>
+                </select>
+              </label>
+              <label class="request-tester-field request-tester-wide" for="api-tester-path">
+                <span>Caminho da API</span>
+                <input id="api-tester-path" name="path" type="text" value="/api/pedir" spellcheck="false" autocomplete="off" required>
+                <small>Informe o caminho completo da rota interna, incluindo parâmetros quando necessário. Não cole uma URL completa.</small>
+              </label>
+              <label class="request-tester-field request-tester-wide" for="api-tester-token">
+                <span>Token Bearer <span class="field-optional">(opcional)</span></span>
+                <input id="api-tester-token" name="token" type="password" autocomplete="off" spellcheck="false">
+                <small>Informe apenas o token; a página monta o header <code>Authorization</code>.</small>
+              </label>
+              <label class="request-tester-field request-tester-wide" for="api-tester-body">
+                <span>Corpo JSON <span class="field-optional">(opcional)</span></span>
+                <textarea id="api-tester-body" name="body" rows="7" spellcheck="false" placeholder='{"campo":"valor"}' disabled></textarea>
+                <small data-api-tester-body-hint>O corpo fica desabilitado para GET.</small>
+              </label>
+            </div>
+            <label class="request-tester-confirm" data-api-tester-confirmation hidden>
+              <input name="confirmWrite" type="checkbox">
+              <span>Confirmo que esta requisição pode alterar dados no ambiente selecionado.</span>
+            </label>
+            <div class="request-tester-actions">
+              <button class="request-tester-submit" type="submit">Enviar requisição</button>
+              <button class="request-tester-clear" type="button" data-api-tester-clear>Limpar resposta</button>
+            </div>
+          </form>
+          <section class="request-tester-result" data-api-tester-result aria-live="polite" aria-busy="false">
+            <p class="request-tester-status" data-api-tester-status role="status">Pronto para enviar. Nenhuma requisição foi feita.</p>
+            <pre data-api-tester-output hidden><code></code></pre>
+          </section>
+        </div>
+
+        <h2>Inventário de HTTP de saída</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Request / integração</th><th>Método e destino</th><th>Headers / parâmetros / payload visíveis</th><th>Arquivo e linhas</th></tr></thead>
+            <tbody>
+              <tr><td>Asaas · cliente</td><td><code>POST {ASAAS_BASE_URL}/customers</code></td><td><code>access_token</code>, <code>User-Agent</code>, <code>Accept: application/json</code>; JSON: <code>name</code>, <code>mobilePhone</code>, <code>cpfCnpj</code>, <code>externalReference</code>, <code>email</code> opcional e campos de endereço opcionais.</td><td><code>backend/app/Servicos/AsaasService.php:18–59</code></td></tr>
+              <tr><td>Asaas · cobrança PIX</td><td><code>POST {ASAAS_BASE_URL}/payments</code></td><td>Body: <code>customer</code>, <code>billingType=PIX</code>, <code>value</code>, <code>dueDate</code>, <code>description</code>, <code>externalReference</code>.</td><td><code>AsaasService.php:61–71</code></td></tr>
+              <tr><td>Asaas · QR PIX</td><td><code>GET {ASAAS_BASE_URL}/payments/{id}/pixQrCode</code></td><td>Header comum; id de pagamento no path.</td><td><code>AsaasService.php:77–82</code></td></tr>
+              <tr><td>Asaas · consultar pagamento</td><td><code>GET {ASAAS_BASE_URL}/payments?externalReference=…&amp;limit=10</code></td><td>Header comum; query pela referência externa e limite 10.</td><td><code>AsaasService.php:84–90</code></td></tr>
+              <tr><td>Asaas · checkout cartão</td><td><code>POST {ASAAS_BASE_URL}/checkouts</code></td><td>Body: <code>customer</code>, <code>billingTypes=[CREDIT_CARD]</code>, <code>chargeTypes=[DETACHED]</code>, <code>externalReference</code>, <code>callback={successUrl,cancelUrl,autoRedirect}</code>, <code>items=[{name,description,quantity,value}]</code>.</td><td><code>AsaasService.php:92–113</code></td></tr>
+              <tr><td>Nominatim · geocodificar</td><td><code>GET https://nominatim.openstreetmap.org/search</code></td><td>Endereço: <code>street</code>, <code>city</code>, <code>state</code>, <code>country=Brazil</code>, JSON, limite 1. Fallback: CEP limpo com oito dígitos em <code>postalcode</code>. <code>User-Agent</code>, timeout 5 s e intervalo entre consultas.</td><td><code>backend/app/Servicos/GeocodingService.php:26–55, 74–130</code></td></tr>
+              <tr><td>Google Directions · ordenar paradas</td><td><code>GET https://maps.googleapis.com/maps/api/directions/json</code></td><td><code>origin</code>/<code>destination</code> iguais às coordenadas da empresa; <code>waypoints=optimize:true|&lt;coordenadas destino&gt;…</code>; <code>key</code>.</td><td><code>backend/app/Servicos/RotaInteligenteService.php:116–160</code></td></tr>
+              <tr><td>Evolution · criar/conectar/consultar instância</td><td><code>POST /instance/create</code>, <code>GET /instance/connect/{instance}</code>, <code>GET /instance/connectionState/{instance}</code>, <code>GET /instance/fetchInstances?instanceName=…</code></td><td>Base configurada, header <code>apikey</code>, timeout 15 s. Criação inclui instância, QR, tipo de integração e webhook opcional.</td><td><code>backend/app/Servicos/WhatsApp/EvolutionApiService.php:38–82,128–149</code></td></tr>
+              <tr><td>Evolution · reiniciar/remover instância</td><td><code>POST /instance/restart/{instance}</code>, <code>DELETE /instance/logout/{instance}</code>, <code>DELETE /instance/delete/{instance}</code></td><td>Header <code>apikey</code>; sem body informado pelo wrapper para essas operações.</td><td><code>EvolutionApiService.php:85–97,128–149</code></td></tr>
+              <tr><td>Evolution · texto e webhook</td><td><code>POST /message/sendText/{instance}</code>, <code>POST /webhook/set/{instance}</code></td><td>Texto: número e conteúdo; webhook: URL, habilitação, eventos e opções configuradas. Header <code>apikey</code>.</td><td><code>EvolutionApiService.php:101–123,128–149</code></td></tr>
+              <tr><td>ViaCEP · preencher CEP</td><td><code>GET https://viacep.com.br/ws/{CEP}/json/</code></td><td>Sem autenticação nem headers explícitos; consulta quando CEP tem oito dígitos.</td><td><code>frontend/src/utils/cep.js:4–25</code></td></tr>
+              <tr><td>Google Routes · rota no navegador</td><td><code>POST https://routes.googleapis.com/directions/v2:computeRoutes</code></td><td><code>X-Goog-Api-Key</code>, <code>X-Goog-FieldMask</code>, JSON com origem, destino, modo e waypoints.</td><td><code>motoboy/src/utils/routes.js:5–109</code></td></tr>
+              <tr><td>Google Maps JavaScript</td><td>Carregamento de script externo, não <code>fetch</code></td><td>URL contém chave, versão, biblioteca, idioma/região e callback.</td><td><code>motoboy/src/utils/googleMaps.js:34–64</code></td></tr>
+              <tr><td>Links para navegação e contato</td><td>URLs Google Maps e <code>https://wa.me/{número}</code>, abertas no browser/app.</td><td>Não são chamadas fetch nem requests internos de integração.</td><td><code>motoboy/src/utils/routes.js:120–125</code>; <code>motoboy/src/lib/stops.js:100–124</code></td></tr>
+              <tr><td>Google Fonts</td><td>Carregamento de stylesheet externo por CSS.</td><td>Recurso de apresentação carregado pelo navegador; sem request fetch escrito no código.</td><td><code>motoboy/src/style.css:1</code></td></tr>
+              <tr><td>Manifest do frontend</td><td><code>GET /manifest.webmanifest</code> pelo navegador durante configuração da aplicação.</td><td>Recurso estático do próprio frontend, não uma API de terceiro ou Laravel.</td><td><code>frontend/src/main.jsx:6–50</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Webhooks Asaas e Evolution são chamadas recebidas pelo backend, não cURLs de saída. Os detalhes estão em <a href="./apis-integracoes.html">APIs e integrações</a>. Links Google Maps e WhatsApp emitidos pelo motoboy abrem browser/app; não são chamadas fetch.</p>
+
+        <h2>Asaas · consultar cobranças por referência</h2>
+        <p><strong>Identificação:</strong> GET de consulta, chamado pelo serviço Asaas. <strong>Objetivo:</strong> localizar pagamentos associados à referência externa. O backend usa <code>externalReference</code> e <code>limit=10</code>; autenticação usa header <code>access_token</code>.</p>
+        <p>A base é <code>https://api.asaas.com/v3</code> quando <code>ASAAS_ENV=production</code>; nos demais ambientes a configuração escolhe <code>https://api-sandbox.asaas.com/v3</code>. O serviço envia também <code>Accept: application/json</code>; o snippet usa o host sandbox.</p>
+        <span class="code-label">PowerShell · exemplo de diagnóstico com placeholders</span>
+        <pre><code>$env:ASAAS_BASE_URL = "https://api-sandbox.asaas.com/v3"
+$env:ASAAS_ACCESS_TOKEN = "&lt;ASAAS_ACCESS_TOKEN&gt;"
+$reference = "pedido:&lt;ID_PEDIDO&gt;"
+
+curl.exe -sS -G "$($env:ASAAS_BASE_URL)/payments" `
+  --data-urlencode "externalReference=$reference" `
+  --data-urlencode "limit=10" `
+  -H "access_token: $env:ASAAS_ACCESS_TOKEN" `
+  -H "Accept: application/json" `
+  -H "User-Agent: RestauranteTcc/1.0"</code></pre>
+        <p><strong>Resposta usada pelo código:</strong> JSON com <code>data[]</code>; para reconciliação, cada item é consultado por <code>externalReference</code> e <code>status</code>. Registros com status <code>OVERDUE</code>, <code>DELETED</code> ou <code>REFUNDED</code> são descartados nesse fluxo.</p>
+
+        <h2>Asaas · criar cliente para pagamento</h2>
+        <p><strong>Identificação:</strong> POST de cliente associado ao pedido. O controller usa o <code>id</code> de resposta para seguir com a cobrança; o request converte documento e CEP para dígitos.</p>
+        <span class="code-label">PowerShell · corpo com campos usados pelo serviço</span>
+        <pre><code>$body = @{
+  name = "&lt;NOME&gt;"
+  mobilePhone = "&lt;TELEFONE&gt;"
+  cpfCnpj = "&lt;CPF_OU_CNPJ_SO_DIGITOS&gt;"
+  externalReference = "pedido:&lt;ID_PEDIDO&gt;"
+  email = "&lt;EMAIL_OPCIONAL&gt;"
+  address = "&lt;RUA_OPCIONAL&gt;"
+  addressNumber = "&lt;NUMERO_OU_SN&gt;"
+  postalCode = "&lt;CEP_SO_DIGITOS&gt;"
+  city = "&lt;CIDADE&gt;"
+  state = "&lt;UF&gt;"
+} | ConvertTo-Json
+
+curl.exe -sS -X POST "$($env:ASAAS_BASE_URL)/customers" `
+  -H "access_token: $env:ASAAS_ACCESS_TOKEN" `
+  -H "Accept: application/json" `
+  -H "User-Agent: RestauranteTcc/1.0" `
+  -H "Content-Type: application/json" `
+  -d $body</code></pre>
+        <p>Os campos de e-mail/endereço são omitidos pelo código quando não informados. Este exemplo mostra a forma completa; use apenas campos válidos para o cadastro de teste. A resposta precisa fornecer <code>id</code>.</p>
+
+        <h2>Asaas · criar pagamento PIX</h2>
+        <p><strong>Identificação:</strong> POST de cobrança PIX, feito depois da criação/associação do customer.</p>
+        <span class="code-label">PowerShell · cobrança de teste</span>
+        <pre><code>$body = @{
+  customer = "&lt;ASAAS_CUSTOMER_ID&gt;"
+  billingType = "PIX"
+  value = 10.00
+  dueDate = (Get-Date -Format "yyyy-MM-dd")
+  description = "&lt;DESCRICAO&gt;"
+  externalReference = "pedido:&lt;ID_PEDIDO&gt;"
+} | ConvertTo-Json
+
+curl.exe -sS -X POST "$($env:ASAAS_BASE_URL)/payments" `
+  -H "access_token: $env:ASAAS_ACCESS_TOKEN" `
+  -H "Accept: application/json" `
+  -H "User-Agent: RestauranteTcc/1.0" `
+  -H "Content-Type: application/json" `
+  -d $body</code></pre>
+        <p>A resposta é usada pelo backend para identificar o pagamento; os dados de QR vêm de <code>GET /payments/{paymentId}/pixQrCode</code>. POSTs que retornam erro HTTP geram exceção no cliente.</p>
+
+        <h2>Asaas · obter QR Code PIX</h2>
+        <p><strong>Identificação:</strong> GET usando o identificador de cobrança retornado pelo gateway. O request é feito pelo <code>AsaasService</code> após criação/consulta de pagamento.</p>
+        <span class="code-label">PowerShell · placeholder de cobrança</span>
+        <pre><code>$paymentId = "&lt;ASAAS_PAYMENT_ID&gt;"
+
+curl.exe -sS "$($env:ASAAS_BASE_URL)/payments/$paymentId/pixQrCode" `
+  -H "access_token: $env:ASAAS_ACCESS_TOKEN" `
+  -H "User-Agent: RestauranteTcc/1.0"</code></pre>
+        <p>A resposta JSON desse endpoint é lida pelos campos <code>encodedImage</code>, <code>payload</code> e <code>expirationDate</code>. A resposta de criação de checkout cartão é consumida pelo campo <code>link</code>. Não reutilize token de produção em documentação ou shell compartilhado; em falha HTTP o cliente configurado lança exceção conforme a chamada no serviço.</p>
+
+        <h2>Nominatim · geocodificar endereço</h2>
+        <p><strong>Identificação:</strong> GET público sem token. O serviço pode consultar endereço/cidade/UF ou CEP, restringe ao Brasil e pede apenas um resultado JSON. O <code>User-Agent</code> identificado no código deve ser mantido.</p>
+        <span class="code-label">PowerShell · endereço demonstrativo</span>
+        <pre><code>curl.exe -sS -G "https://nominatim.openstreetmap.org/search" `
+  --data-urlencode "street=&lt;LOGRADOURO_E_NUMERO&gt;" `
+  --data-urlencode "city=&lt;CIDADE&gt;" `
+  --data-urlencode "state=&lt;UF&gt;" `
+  --data-urlencode "country=Brazil" `
+  --data-urlencode "format=json" `
+  --data-urlencode "limit=1" `
+  -H "User-Agent: RestauranteModeloTCC/1.0 (uso academico)"</code></pre>
+        <p>A integração espera uma lista JSON de resultados e extrai coordenadas. Falha/ausência é registrada e o serviço devolve <code>null</code>; no uso real há intervalo entre consultas.</p>
+
+        <h2>Google Directions · otimizar waypoints no backend</h2>
+        <p><strong>Identificação:</strong> GET autenticado por chave em query string. A resposta precisa incluir <code>routes[0].waypoint_order</code>; se não, o sistema usa fallback local de vizinho mais próximo.</p>
+        <span class="code-label">PowerShell · coordenadas ilustrativas e chave placeholder</span>
+        <pre><code>$env:GOOGLE_MAPS_API_KEY = "&lt;GOOGLE_MAPS_API_KEY&gt;"
+
+curl.exe -sS -G "https://maps.googleapis.com/maps/api/directions/json" `
+  --data-urlencode "origin=&lt;EMPRESA_LAT&gt;,&lt;EMPRESA_LNG&gt;" `
+  --data-urlencode "destination=&lt;EMPRESA_LAT&gt;,&lt;EMPRESA_LNG&gt;" `
+  --data-urlencode "waypoints=optimize:true|&lt;LAT_PARADA_1&gt;,&lt;LNG_PARADA_1&gt;|&lt;LAT_PARADA_2&gt;,&lt;LNG_PARADA_2&gt;" `
+  --data-urlencode "key=$env:GOOGLE_MAPS_API_KEY"</code></pre>
+        <p>Este request é diagnóstico; pode consumir quota e deve ser usado somente com chave autorizada e limites de cobrança definidos.</p>
+
+        <h2>Evolution API · criar instância</h2>
+        <p><strong>Identificação:</strong> POST de criação de instância WhatsApp. O backend lê a URL-base configurada, envia header <code>apikey</code> e converte resposta 4xx/5xx em exceção registrada.</p>
+        <span class="code-label">PowerShell · payload estrutural, segredos substituídos</span>
+        <pre><code>$env:EVOLUTION_API_URL = "http://localhost:8080"
+$env:EVOLUTION_API_KEY = "&lt;EVOLUTION_API_KEY&gt;"
+$instance = "&lt;NOME_DA_INSTANCIA&gt;"
+
+$body = @{
+  instanceName = $instance
+  qrcode = $true
+  integration = "WHATSAPP-BAILEYS"
+} | ConvertTo-Json
+
+curl.exe -sS -X POST "$($env:EVOLUTION_API_URL)/instance/create" `
+  -H "apikey: $env:EVOLUTION_API_KEY" `
+  -H "Content-Type: application/json" `
+  -d $body</code></pre>
+        <p>Se o backend configurou um webhook, a URL também é enviada no payload de criação. Esse campo opcional não é montado no exemplo porque depende da configuração local. Resposta é lida como JSON; o código usa status/QR para continuar o fluxo.</p>
+
+        <h2>Evolution API · enviar texto</h2>
+        <p><strong>Identificação:</strong> POST de texto associado à instância. No código de produção o número e o conteúdo são provenientes da operação WhatsApp; a operação manual é bloqueada se a instância não estiver conectada ou a mensagem estiver vazia.</p>
+        <span class="code-label">PowerShell · dados fictícios</span>
+        <pre><code>$body = @{
+  number = "&lt;TELEFONE_COM_DDI&gt;"
+  text = "&lt;MENSAGEM_DE_TESTE&gt;"
+} | ConvertTo-Json
+
+curl.exe -sS -X POST "$($env:EVOLUTION_API_URL)/message/sendText/$instance" `
+  -H "apikey: $env:EVOLUTION_API_KEY" `
+  -H "Content-Type: application/json" `
+  -d $body</code></pre>
+
+        <h2>Google Routes API · rota do aplicativo motoboy</h2>
+        <p><strong>Identificação:</strong> POST direto do navegador do entregador; usa chave <code>VITE_GOOGLE_MAPS_API_KEY</code>. O código pede uma Field Mask específica e lê duração, distância, polyline e trechos da rota.</p>
+        <span class="code-label">PowerShell · endpoint/headers do cliente; coordenadas e chave ilustrativas</span>
+        <pre><code>$env:VITE_GOOGLE_MAPS_API_KEY = "&lt;GOOGLE_MAPS_API_KEY&gt;"
+$fieldMask = "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.duration,routes.legs.distanceMeters,routes.legs.endLocation"
+$body = @'
+{
+  "origin": { "location": { "latLng": { "latitude": -23.55, "longitude": -46.63 } } },
+  "destination": { "location": { "latLng": { "latitude": -23.56, "longitude": -46.64 } } },
+  "travelMode": "DRIVE",
+  "routingPreference": "TRAFFIC_AWARE",
+  "languageCode": "pt-BR",
+  "units": "METRIC"
+}
+'@
+
+curl.exe -sS -X POST "https://routes.googleapis.com/directions/v2:computeRoutes" `
+  -H "Content-Type: application/json" `
+  -H "X-Goog-Api-Key: $env:VITE_GOOGLE_MAPS_API_KEY" `
+  -H "X-Goog-FieldMask: $fieldMask" `
+  -d $body</code></pre>
+        <p>Quando há paradas intermediárias, o cliente inclui <code>intermediates</code>; origem/destino podem ser representados como endereço ou coordenadas. O exemplo de coordenadas não reproduz o conteúdo de uma rota real.</p>
+
+        <h2>ViaCEP · consultar CEP</h2>
+        <p>Chamada GET sem autenticação feita pelo frontend. A aplicação somente consulta CEP com oito dígitos e usa logradouro, bairro, cidade e UF.</p>
+        <span class="code-label">PowerShell · CEP público de exemplo</span>
+        <pre><code>curl.exe -sS "https://viacep.com.br/ws/01001000/json/"</code></pre>
+
+        <h2>API própria · login para obter token de teste</h2>
+        <p>O login é uma rota própria, não uma integração externa. O exemplo demonstra como obter token de sessão em ambiente local. Não use credencial real em terminal gravado ou shell compartilhado.</p>
+        <span class="code-label">PowerShell · ambiente local</span>
+        <pre><code>$body = @{
+  email = "&lt;EMAIL_DE_TESTE&gt;"
+  password = "&lt;SENHA_DE_TESTE&gt;"
+} | ConvertTo-Json
+
+curl.exe -sS -X POST "http://localhost:8000/api/auth/login" `
+  -H "Accept: application/json" `
+  -H "Content-Type: application/json" `
+  -d $body</code></pre>
+        <p>Login é limitado a cinco requests por minuto. Para consultar uma rota protegida, passe o token retornado em <code>Authorization: Bearer &lt;TOKEN&gt;</code>. Os endpoints e grupos completos estão em <a href="./apis-integracoes.html">APIs e integrações</a>.</p>
+
+        <h2>Limites e segurança dos exemplos</h2>
+        <ul>
+          <li>Todos os valores entre <code>&lt;...&gt;</code> são placeholders; não copiar tokens, senhas, e-mails ou dados reais para este arquivo.</li>
+          <li>As chaves Asaas e Evolution são segredos de servidor. A chave Google usada pelo aplicativo motoboy fica exposta ao navegador e deve ter restrições de API/referrer apropriadas.</li>
+          <li>Chamadas a serviços externos podem gerar custo, consumir quota ou enviar dados pessoais. Use ambiente de teste quando disponível.</li>
+          <li>O cURL usado como utilitário manual não altera o fato de que a implementação em produção utiliza Laravel HTTP client ou <code>fetch</code>.</li>
+        </ul>
+        <footer class="page-footer">Fontes: <a href="../backend/app/Servicos/AsaasService.php">AsaasService.php</a>, <a href="../backend/app/Servicos/GeocodingService.php">GeocodingService.php</a>, <a href="../backend/app/Servicos/RotaInteligenteService.php">RotaInteligenteService.php</a>, <a href="../backend/app/Servicos/WhatsApp/EvolutionApiService.php">EvolutionApiService.php</a>, <a href="../motoboy/src/utils/routes.js">routes.js</a> e <a href="../frontend/src/utils/cep.js">cep.js</a>.</footer>
+      </main>
+      <aside class="toc" data-toc aria-label="Índice da página"><h2>Nesta página</h2></aside>
+    </div>
+  </div>
+</body>
+</html>

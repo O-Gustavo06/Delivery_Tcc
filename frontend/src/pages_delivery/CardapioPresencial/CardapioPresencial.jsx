@@ -702,6 +702,11 @@ export default function CardapioPresencial() {
 
   /* Animação suave de entrada dos elementos ao rolar */
   useEffect(() => {
+    if (!('IntersectionObserver' in window)) {
+      document.querySelectorAll('.cp-rev').forEach((el) => el.classList.add('cp-visivel'))
+      return undefined
+    }
+
     const obs = new IntersectionObserver(
       (es) =>
         es.forEach((e) => {
@@ -745,8 +750,12 @@ export default function CardapioPresencial() {
         <span className="cp-rotulo">
           {mesa ? `Bem-vindo · Mesa ${mesa.numero}` : `${empresa?.nome || 'Restaurante'} · Desde 2026`}
         </span>
-        <h1>
-          Comida que <em>merece</em> ser vista.
+        <h1 className="cp-rev cp-hero-titulo">
+          Comida que <em><span className="cp-palavra-animada" aria-hidden="true">
+            {'merece'.split('').map((letra, indice) => (
+              <span className="cp-letra" style={{ '--indice': indice }} key={indice}>{letra}</span>
+            ))}
+          </span><span className="cp-texto-acessivel">merece</span></em> ser vista.
         </h1>
         <p>Terça a domingo, das 18h às 23h.</p>
         <a href={destaques.length ? '#destaques' : '#menu'} className="cp-botao cp-cheio">

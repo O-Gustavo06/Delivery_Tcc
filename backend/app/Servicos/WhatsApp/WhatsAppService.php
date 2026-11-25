@@ -323,6 +323,7 @@ class WhatsAppService
         string $mensagem,
         ?int $idPosVenda = null,
         bool $automatica = false,
+        ?int $idPedido = null,
     ): bool
     {
         $instancia = $this->instanciaDaEmpresa($empresa);
@@ -345,11 +346,15 @@ class WhatsAppService
 
         try {
             $resposta = $this->evolution->enviarTexto($instancia->nm_instancia, $numero, $mensagem);
+            if ($idPedido !== null && empty($resposta['key']['id'])) {
+                throw new \RuntimeException('A Evolution API não confirmou o identificador da mensagem.');
+            }
 
             WhatsappMensagem::create([
                 'id_whatsapp_instancia' => $instancia->id_whatsapp_instancia,
                 'id_cliente' => $this->buscarClientePorTelefone($numero)?->id_cliente,
                 'id_pos_venda' => $idPosVenda,
+                ...($idPedido !== null ? ['id_pedido' => $idPedido] : []),
                 'direcao' => 'SAIDA',
                 'telefone' => $numero,
                 'conteudo' => $mensagem,
@@ -363,8 +368,8 @@ class WhatsAppService
         } catch (Throwable $e) {
             Log::warning('Falha ao enviar mensagem via WhatsApp.', [
                 'id_empresa' => $empresa->id_empresa,
-                'telefone' => $numero,
-                'erro' => $e->getMessage(),
+                'id_pedido' => $idPedido,
+                'tipo_erro' => $e::class,
             ]);
 
             return false;

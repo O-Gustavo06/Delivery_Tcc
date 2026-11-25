@@ -1,0 +1,172 @@
+.menu-cardapio-cinetico .menu-checkout-topo,
+.menu-cardapio-cinetico .menu-checkout-label,
+.menu-cardapio-cinetico .menu-confirmar-mobile {
+  display: none;
+}
+
+.menu-cardapio-cinetico .menu-dados-pro .menu-consentimento-whatsapp {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.menu-cardapio-cinetico .menu-dados-pro .menu-consentimento-whatsapp input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 780px) {
+  .menu-cardapio-cinetico {
+    gap: 18px;
+    padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .menu-cardapio-cinetico .menu-conteudo-pro,
+  .menu-cardapio-cinetico .menu-produto-info-pro,
+  .menu-cardapio-cinetico .menu-carrinho-pro {
+    min-width: 0;
+  }
+
+  .menu-cardapio-cinetico .menu-categorias-pro {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-bottom: 6px;
+    scroll-snap-type: x proximity;
+  }
+
+  .menu-cardapio-cinetico .menu-categorias-pro button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    scroll-snap-align: start;
+  }
+
+  .menu-cardapio-cinetico .menu-produto-info-pro h3,
+  .menu-cardapio-cinetico .menu-produto-info-pro p,
+  .menu-cardapio-cinetico .menu-carrinho-item-pro strong {
+    overflow-wrap: anywhere;
+  }
+
+  .menu-cardapio-cinetico .menu-produto-rodape-pro button,
+  .menu-cardapio-cinetico .menu-quantidade-pro button {
+    min-height: 44px;
+  }
+
+  .menu-cardapio-cinetico .menu-carrinho-pro {
+    display: none;
+  }
+
+  .menu-cardapio-cinetico.menu-checkout-aberto {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .menu-cardapio-cinetico.menu-checkout-aberto > .menu-hero-pro,
+  .menu-cardapio-cinetico.menu-checkout-aberto .menu-conteudo-pro,
+  .menu-cardapio-cinetico.menu-checkout-aberto .menu-cartbar-mobile {
+    display: none;
+  }
+
+  .menu-cardapio-cinetico.menu-checkout-aberto .menu-layout-pro {
+    display: block;
+  }
+
+  .menu-cardapio-cinetico.menu-checkout-aberto .menu-carrinho-pro {
+    display: grid;
+    position: static;
+    gap: 16px;
+    padding: 0;
+  }
+
+  .menu-cardapio-cinetico.menu-checkout-aberto .menu-checkout-topo {
+    display: grid;
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+
+  .menu-cardapio-cinetico .menu-checkout-topo h1 {
+    margin: 0;
+    font: 400 clamp(2.2rem, 9vw, 3.2rem)/1.05 Georgia, 'Times New Roman', serif;
+    color: var(--text);
+  }
+
+  .menu-cardapio-cinetico .menu-checkout-topo h1:focus {
+    outline: none;
+  }
+
+  .menu-cardapio-cinetico .menu-checkout-topo p {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .menu-cardapio-cinetico .menu-checkout-voltar {
+    justify-self: start;
+    min-height: 44px;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent-2);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .menu-cardapio-cinetico.menu-checkout-aberto .menu-checkout-label,
+  .menu-cardapio-cinetico .menu-confirmar-mobile {
+    display: block;
+  }
+
+  .menu-cardapio-cinetico .menu-finalizar-desktop {
+    display: none;
+  }
+
+  .menu-cardapio-cinetico .menu-dados-pro input,
+  .menu-cardapio-cinetico .menu-dados-pro select,
+  .menu-cardapio-cinetico .menu-dados-pro textarea,
+  .menu-cardapio-cinetico .menu-filtros-pro input {
+    font-size: 16px;
+  }
+
+  .menu-cardapio-cinetico .checkout-secao input {
+    min-width: 0;
+  }
+
+  .menu-cardapio-cinetico .menu-cupom-linha input {
+    flex: 1;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--delivery-line);
+    border-radius: 6px;
+    background: var(--panel-soft);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+  }
+
+  .menu-cardapio-cinetico .menu-cupom-linha button {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+
+  .menu-cardapio-cinetico .menu-finalizar-pro {
+    min-height: 52px;
+  }
+
+  .mp-shell .mp-product-main h3 {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 380px) {
+  .menu-cardapio-cinetico .menu-produto-pro:not(.menu-produto-sem-imagem) {
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .menu-cardapio-cinetico .menu-produto-img-pro {
+    min-height: 110px;
+  }
+}

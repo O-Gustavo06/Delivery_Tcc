@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Processos, transições e regras de negócio implementadas no Delivery TCC.">
+  <title>Fluxos e regras | Delivery TCC</title>
+  <link rel="stylesheet" href="./documentacao.css">
+  <script src="./documentacao.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Navegação da documentação">
+    <a class="brand" href="./index.html">Delivery TCC<small>Documentação do sistema</small></a>
+    <div class="nav-label">Visão do produto</div>
+    <nav>
+      <a href="./index.html">Início e escopo</a>
+      <a href="./funcionalidades.html">Funcionalidades</a>
+      <a href="./fluxos-regras.html">Fluxos e regras</a>
+    </nav>
+    <div class="nav-label">Referência técnica</div>
+    <nav>
+      <a href="./documentacao-tecnica.html">Arquitetura e código</a>
+      <a href="./apis-integracoes.html">APIs e integrações</a>
+      <a href="./curls.html">Requisições HTTP / cURL</a>
+      <a href="./banco-de-dados.html">Banco de dados</a>
+      <a href="./instalacao-configuracao.html">Instalação e manutenção</a>
+    </nav>
+    <p class="sidebar-note">Referência derivada do código e da configuração presentes neste repositório.</p>
+  </aside>
+  <div class="site">
+    <header class="topbar">
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Abrir menu">Menu</button>
+      <span class="topbar-label">Visão do produto</span>
+      <span class="topbar-meta">Fluxos e regras</span>
+    </header>
+    <div class="page-layout">
+      <main>
+        <p class="eyebrow">Processos de negócio</p>
+        <h1>Fluxos e regras</h1>
+        <p class="lead">Os processos abaixo são reconstruídos a partir dos pontos de entrada, validações e transações observadas no backend e nos clientes. Status ou efeitos que não aparecem explicitamente no código são marcados como não confirmados.</p>
+
+        <h2>Pedido online e criação de cobrança</h2>
+        <div class="diagram" role="img" aria-label="Fluxo de pedido online">
+          <div class="flow">
+            <div class="flow-step"><strong>1 · Cardápio</strong><br>Consulta empresa, produtos ativos, avaliações e campanhas.</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>2 · Cotação</strong><br>Valida itens/cupom e calcula valores.</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>3 · Pedido</strong><br>Valida dados; aplica idempotência e grava em transação.</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>4 · Pagamento</strong><br>Aciona Asaas quando aplicável; webhook atualiza resultado.</div>
+          </div>
+        </div>
+        <ol>
+          <li><strong>Entrada.</strong> O cliente consulta <code>GET /api/pedir/</code>; sem empresa configurada, o handler retorna 404. A tela pública pode solicitar cotação em <code>POST /api/pedir/precificar</code>.</li>
+          <li><strong>Validação.</strong> A cotação valida itens e cupom e exige produtos ativos. A criação valida nome, telefone, tipo de entrega, endereço quando delivery, forma de pagamento e itens; rejeita <code>id_cliente</code> enviado pelo cliente.</li>
+          <li><strong>Idempotência.</strong> O header <code>Idempotency-Key</code> é aceito como UUID. Chave já utilizada retorna o pedido existente; violação da restrição única é tratada buscando o pedido correspondente.</li>
+          <li><strong>Persistência.</strong> Em transação, cria cliente convidado, aplica promoções, numera pedido delivery com lock e cria pedido pendente, itens e pagamento pendente. Delivery cria uma entrega em estado aguardando; retirada não cobra taxa e não cria entrega.</li>
+          <li><strong>Localização e preço.</strong> Para delivery, tenta geocodificar endereço e calcular taxa. A falha de geocodificação não equivale a uma falha de todas as outras formas de pedido; as respostas dependem do handler e da configuração.</li>
+          <li><strong>Gateway.</strong> Quando solicitado, PIX ou cartão seleciona o fluxo Asaas. A cobrança é externa ao commit do pedido; falha de conexão depois da gravação retorna HTTP 202 com mensagem de recuperação. Isso não significa aprovação do pagamento.</li>
+          <li><strong>Resultado.</strong> O cliente consulta status por código QR. Webhook Asaas correlaciona pela transação ou referência <code>pedido:{id}</code> e altera o registro de pagamento.</li>
+        </ol>
+        <p class="source">Evidência: <a href="../backend/app/Http/Controladores/Api/PedidosOnline/PedidoOnlineController.php">PedidoOnlineController.php:59–345, 348–450</a>; <a href="../backend/app/Http/Controladores/Api/Webhook/AsaasWebhookController.php">AsaasWebhookController.php:15–121</a>; rota em <a href="../backend/routes/api.php">routes/api.php:143–154</a>.</p>
+
+        <h2>Estados de pagamento recebidos do Asaas</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Evento externo</th><th>Status interno atribuído</th><th>Observação</th></tr></thead>
+            <tbody>
+              <tr><td>Recebido / confirmado</td><td><code>APROVADO</code></td><td>Transação protegida por lock/transação.</td></tr>
+              <tr><td>Vencido / deletado</td><td><code>CANCELADO</code></td><td>Transição bloqueia regressões definidas no controller.</td></tr>
+              <tr><td>Estornado</td><td><code>ESTORNADO</code></td><td>Estado estornado não regressa conforme regra explícita.</td></tr>
+              <tr><td>Reprovado / recusa de captura</td><td><code>RECUSADO</code></td><td>Eventos não mapeados são reconhecidos sem atualização de estado.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>O webhook compara o header <code>asaas-access-token</code> com segredo configurado. Credencial inválida retorna 401; ausência de dados obrigatórios retorna 422; pagamento não localizado retorna 503 e gera log. O controller responde <code>{"received":true}</code> aos eventos reconhecidos/não mapeados conforme o fluxo.</p>
+
+        <h2>Pedido por mesa e comanda</h2>
+        <ol>
+          <li>Cliente abre o link da mesa usando token; a API consulta a mesa e seu estado.</li>
+          <li>O cliente se identifica com nome; API devolve sessão/token de mesa.</li>
+          <li>O pedido é enviado com token de sessão, itens e cupom opcional. Se sessão não confere, frontend limpa o estado local de sessão.</li>
+          <li>Cliente pode solicitar fechamento e escolher forma de pagamento. O painel pode confirmar pagamento de comanda pelo endpoint administrativo.</li>
+          <li>A identificação da mesa tem throttle de 10/min e pedido de mesa 30/min. As rotas não declaram auth Bearer de grupo; a sessão da mesa é tratada pela própria lógica do controller.</li>
+        </ol>
+        <p class="source">Frontend: <a href="../frontend/src/pages_delivery/MesaPublica.jsx">MesaPublica.jsx:132–313</a>; rota/controller: <a href="../backend/routes/api.php">routes/api.php:135–140</a>.</p>
+
+        <h2>Confirmação de pedido e movimentação de estoque</h2>
+        <p>A baixa por receita ocorre quando o status muda de <code>PENDENTE</code> para <code>CONFIRMADO</code>. Para cada ingrediente associado ao produto, a quantidade da receita é multiplicada pela quantidade pedida. O backend cria movimento <code>SAIDA</code> e decrementa <code>ingrediente.qtd_atual</code> dentro de transação; produto sem receita não gera baixa.</p>
+        <p>Se um pedido já baixado é cancelado, o controller repõe com base nos movimentos de saída anteriores, cria movimentação <code>ENTRADA</code> e incrementa saldo, também em transação. Não recalcula a receita nessa reposição. Compra cria compra, itens e movimentos de entrada na mesma transação. Movimento avulso de saída superior ao saldo retorna 422.</p>
+        <p class="source">Evidência: <a href="../backend/app/Http/Controladores/Api/Administracao/AdminOrderController.php">AdminOrderController.php:347–475</a>; <a href="../backend/app/Http/Controladores/Api/Administracao/AdminEstoqueController.php">AdminEstoqueController.php:81–120, 280–340</a>.</p>
+
+        <h2>Distribuição, rota e entrega</h2>
+        <div class="diagram" role="img" aria-label="Fluxo de atribuição e conclusão da entrega">
+          <div class="flow">
+            <div class="flow-step"><strong>Pedido delivery</strong><br>Entrega aguardando, ainda sem entregador/rota.</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>Scan / agrupamento</strong><br>Seleciona entregas próximas e cria rota.</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>Iniciar</strong><br>Entrega EM_ROTA; pedido ENTREGANDO.</div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><strong>Concluir</strong><br>Entrega ENTREGUE; pedido FINALIZADO.</div>
+          </div>
+        </div>
+        <ol>
+          <li>Entregador autentica/pareia e faz scan do QR. O serviço de rota considera deliveries ainda aguardando e não atribuídos, conforme consulta.</li>
+          <li><code>RotaInteligenteService::atribuirOuAgrupar</code> valida propriedade, agrupa entregas, cria rota <code>MONTANDO</code> e itens. A rota passa para <code>EM_ANDAMENTO</code> dentro de transação.</li>
+          <li>Filtro por raio usa Haversine; a sequência tenta Google Directions com <code>waypoints=optimize:true</code>. Falha ou resposta inadequada aciona ordenação local nearest-neighbor.</li>
+          <li>Iniciar exige associação do entregador; em transação altera entrega para <code>EM_ROTA</code> e pedido para <code>ENTREGANDO</code>. Pode notificar push quando canal do pedido for <code>ONLINE</code>.</li>
+          <li>Concluir verifica código se houver um definido; divergência retorna 422. Em transação altera entrega para <code>ENTREGUE</code>, pedido para <code>FINALIZADO</code>, grava horários e conclui a rota quando todos os itens foram entregues.</li>
+          <li>Pagamento pendente pode ser aprovado pelo entregador se for dinheiro e não houver transação Asaas. Após concluir, agenda tarefa de pós-venda.</li>
+        </ol>
+        <p class="source">Evidência: <a href="../backend/app/Servicos/RotaInteligenteService.php">RotaInteligenteService.php:23–97, 132–160</a>; <a href="../backend/app/Http/Controladores/Api/Motoboy/EntregaController.php">EntregaController.php:17–100</a>.</p>
+
+        <h2>Pesquisa de pós-venda</h2>
+        <ol>
+          <li>Pesquisa é agendada para pedido finalizado (exceto mesa) ou comanda paga. Sem telefone normalizado, o registro fica em <code>SEM_TELEFONE</code>.</li>
+          <li><code>firstOrCreate</code> evita duplicidade por pedido/comanda. O job é despachado com delay configurável (padrão documentado no código: 10 minutos).</li>
+          <li>O job aceita registros em <code>AGENDADA</code>/<code>ENVIANDO</code>; cancela se o pedido/comanda não permanece finalizado/pago, marca envio e solicita a mensagem WhatsApp.</li>
+          <li>Erros de empresa ausente ou envio lançam exceção; job tenta três vezes com backoff de 60/180 s e marca falha definitiva/loga erro.</li>
+          <li>Mensagem recebida como nota de 1 a 5 é associada à pesquisa pendente mais recente. Comentário posterior pode ser aceito por até 30 minutos, limitado a 2.000 caracteres.</li>
+        </ol>
+        <p class="source">Evidência: <a href="../backend/app/Servicos/PosVendaService.php">PosVendaService.php:14–124</a>; <a href="../backend/app/Tarefas/EnviarPesquisaPosVenda.php">EnviarPesquisaPosVenda.php:17–81</a>; envio e webhook em <a href="../backend/app/Servicos/WhatsApp/WhatsAppService.php">WhatsAppService.php:320–415</a>.</p>
+
+        <h2>WhatsApp: conexão e eventos</h2>
+        <p>A gestão por empresa cria instância na Evolution API e usa webhook para refletir QR, estado de conexão, mensagens recebidas/enviadas e atualizações de estado. Envio manual é bloqueado quando o texto está vazio ou a instância não está conectada. Falhas são registradas; payload de webhook é validado com a chave da instância antes de processar o evento.</p>
+        <p>Essa integração não equivale a integração com iFood/99Food. O projeto declara que o canal iFood é uma simulação manual e que não há integração real com esses agregadores.</p>
+        <p class="source">Evidência: <a href="../backend/app/Servicos/WhatsApp/WhatsAppService.php">WhatsAppService.php:192–205, 320–415, 433–511</a>; <a href="../backend/app/Servicos/WhatsApp/EvolutionApiService.php">EvolutionApiService.php:29–149</a>; <a href="../backend/CLAUDE.md">backend/CLAUDE.md</a>.</p>
+
+        <h2>Fiscal: fluxo de rascunho</h2>
+        <ol>
+          <li>Administra configuração e referências fiscais dos produtos/empresa; cria rascunho de documento.</li>
+          <li>O rascunho copia referências e itens existentes no momento de criação. Alterações posteriores não modificam aquele registro.</li>
+          <li>O editor aceita XML colado/editado/salvo, valida string obrigatória, tamanho máximo, proíbe DOCTYPE, verifica UTF-8 declarado e exige XML bem formado, usando <code>LIBXML_NONET</code>.</li>
+          <li>XML gerado com nome <code>rascunhoNFCe</code> é interno, marcado não autorizado e não segue schema oficial. Não assina nem transmite à SEFAZ; não calcula imposto ou emite documento fiscal autorizado.</li>
+        </ol>
+        <p>Vínculos de referência a compra/pedido não criam pagamentos nem alteram pedido, compra ou estoque. Arquivos ficam em armazenamento privado local em <code>storage/app/private/fiscal</code>, que deve entrar no plano de backup.</p>
+        <p class="source">Evidência: <a href="../backend/app/Http/Controladores/Api/Administracao/AdminFiscalController.php">AdminFiscalController.php:76–98, 148–177, 187–302</a> e <a href="./fiscal-contabil.md">docs/fiscal-contabil.md</a>.</p>
+
+        <h2>Autorização e falhas transversais</h2>
+        <ul>
+          <li>401: token ausente/inválido/rejeitado; cliente motoboy limpa estado local após 401.</li>
+          <li>403: papel não autorizado pelo middleware.</li>
+          <li>422: validação, regra de negócio (por exemplo, confirmação de entrega incorreta) ou movimento de estoque inviável.</li>
+          <li>503 no webhook Asaas: pagamento não localizado para a notificação recebida.</li>
+          <li>Erros de integração externa são tratados por serviços/controllers específicos; não há renderer global customizado registrado no bootstrap.</li>
+        </ul>
+        <footer class="page-footer">Consulte <a href="./apis-integracoes.html">APIs e integrações</a> para paths e headers; consulte <a href="./banco-de-dados.html">Banco de dados</a> para entidades afetadas.</footer>
+      </main>
+      <aside class="toc" data-toc aria-label="Índice da página"><h2>Nesta página</h2></aside>
+    </div>
+  </div>
+</body>
+</html>

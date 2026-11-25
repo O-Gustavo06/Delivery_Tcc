@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\Webhook;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\EnviarConfirmacaoPagamentoWhatsapp;
+use App\Models\ConfirmacaoPagamentoWhatsapp;
 use App\Models\Pagamento;
 use App\Models\TransacaoPagamento;
 use Illuminate\Http\JsonResponse;
@@ -81,6 +83,27 @@ class AsaasWebhookController extends Controller
                     'payload_json' => $payload,
                 ],
             );
+
+            if ($status['payment'] === 'APROVADO' && $lockedPayment->status === 'APROVADO') {
+                $pedido = $lockedPayment->pedido;
+                if ($pedido?->canal_origem === 'ONLINE' && $pedido->dt_consentimento_whatsapp) {
+                    $confirmacao = ConfirmacaoPagamentoWhatsapp::firstOrCreate(
+                        ['id_pedido' => $pedido->id_pedido],
+                        ['status' => 'AGENDADA'],
+                    );
+
+                    if ($confirmacao->wasRecentlyCreated) {
+                        $queueConnection = config('queue.connections.database.connection');
+                        if (DB::connection($queueConnection) !== DB::connection()) {
+                            throw new \RuntimeException('A fila de confirmações deve usar a mesma conexão do banco do pedido.');
+                        }
+
+                        EnviarConfirmacaoPagamentoWhatsapp::dispatch($confirmacao->id_confirmacao_pagamento_whatsapp)
+                            ->onConnection('database')
+                            ->beforeCommit();
+                    }
+                }
+            }
         });
 
         return response()->json(['received' => true]);

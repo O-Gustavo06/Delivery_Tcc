@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Instalação, configuração, execução e manutenção do Delivery TCC.">
+  <title>Instalação e manutenção | Delivery TCC</title>
+  <link rel="stylesheet" href="./documentacao.css">
+  <script src="./documentacao.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Navegação da documentação">
+    <a class="brand" href="./index.html">Delivery TCC<small>Documentação do sistema</small></a>
+    <div class="nav-label">Visão do produto</div>
+    <nav>
+      <a href="./index.html">Início e escopo</a>
+      <a href="./funcionalidades.html">Funcionalidades</a>
+      <a href="./fluxos-regras.html">Fluxos e regras</a>
+    </nav>
+    <div class="nav-label">Referência técnica</div>
+    <nav>
+      <a href="./documentacao-tecnica.html">Arquitetura e código</a>
+      <a href="./apis-integracoes.html">APIs e integrações</a>
+      <a href="./curls.html">Requisições HTTP / cURL</a>
+      <a href="./banco-de-dados.html">Banco de dados</a>
+      <a href="./instalacao-configuracao.html">Instalação e manutenção</a>
+    </nav>
+    <p class="sidebar-note">Referência derivada do código e da configuração presentes neste repositório.</p>
+  </aside>
+  <div class="site">
+    <header class="topbar">
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Abrir menu">Menu</button>
+      <span class="topbar-label">Operação do projeto</span>
+      <span class="topbar-meta">Instalação e manutenção</span>
+    </header>
+    <div class="page-layout">
+      <main>
+        <p class="eyebrow">Preparação de ambiente</p>
+        <h1>Instalação, configuração e manutenção</h1>
+        <p class="lead">Procedimentos extraídos dos scripts npm, do Docker Compose e das instruções do projeto. Antes de aplicar migrations em um ambiente com dados, faça backup e confirme o banco de destino.</p>
+
+        <h2>Pré-requisitos</h2>
+        <ul>
+          <li>Node.js/npm para instalar e executar os clientes React/Vite.</li>
+          <li>Docker Engine e Docker Compose para subir MariaDB, Laravel, fila, Evolution API, PostgreSQL e Redis pelo compose raiz.</li>
+          <li>Composer e PHP compatível com Laravel 12 (PHP ^8.2) para instalar dependências ou executar backend fora dos containers.</li>
+          <li>Git e acesso ao repositório. O ambiente principal de desenvolvimento descrito usa Docker; há alternativa para servidor PHP local.</li>
+          <li>Opcionalmente, credenciais e APIs habilitadas para Asaas, Google Maps/Routes e Evolution API. Sem configuração externa correspondente, os fluxos podem não estar disponíveis ou usar fallback.</li>
+        </ul>
+
+        <h2>Instalação inicial</h2>
+        <p>Execute na raiz do repositório. O exemplo de ambiente raiz contém placeholders; substitua-os localmente e não os publique.</p>
+        <span class="code-label">PowerShell · raiz do projeto</span>
+        <pre><code>Copy-Item .env.example .env
+if (-not (Test-Path backend\.env.docker)) { Copy-Item backend\.env.docker.example backend\.env.docker }
+if (-not (Test-Path backend\.env.testing.docker)) { Copy-Item backend\.env.testing.docker.example backend\.env.testing.docker }
+if (-not (Test-Path motoboy\.env.local)) { Copy-Item motoboy\.env.example motoboy\.env.local }
+npm run install:all</code></pre>
+        <p>O script <code>install:all</code> instala dependências de <code>frontend/</code> e <code>motoboy/</code>. O compose raiz monta os arquivos <code>backend/.env.docker</code> e <code>backend/.env.testing.docker</code>; crie-os a partir dos exemplos correspondentes, revisando a configuração antes de subir. Para PHP local, instale as dependências do backend a partir de <code>backend/</code>. Não copie um ambiente de produção para desenvolvimento nem sobrescreva arquivos locais existentes.</p>
+        <span class="code-label">PowerShell · backend, alternativa sem Docker</span>
+        <pre><code>Set-Location backend
+composer install
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+php artisan key:generate</code></pre>
+
+        <h2>Configuração de ambiente</h2>
+        <p>A composição raiz lê <code>.env</code> para senhas da base e do serviço Evolution. O arquivo versionado de exemplo contém apenas valores de substituição, não credenciais úteis.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variável / grupo</th><th>Consumidor</th><th>Finalidade</th></tr></thead>
+            <tbody>
+              <tr><td><code>DB_PASSWORD</code></td><td>Compose raiz / MariaDB</td><td>Senha do usuário de administração criada pela imagem MariaDB.</td></tr>
+              <tr><td><code>EVOLUTION_DB_PASSWORD</code></td><td>Compose raiz / PostgreSQL Evolution</td><td>Senha do banco da Evolution; como entra em uma connection string, evite caracteres que a quebrem, conforme comentário do exemplo.</td></tr>
+              <tr><td><code>EVOLUTION_API_KEY</code></td><td>Evolution + backend</td><td>Chave de autenticação da API, que deve coincidir nos serviços.</td></tr>
+              <tr><td><code>EVOLUTION_SERVER_URL</code></td><td>Evolution</td><td>URL pública/configurada do serviço; compose oferece fallback local.</td></tr>
+              <tr><td><code>PHP_CLI_SERVER_WORKERS</code></td><td>Compose raiz</td><td>Variável de ambiente com fallback no YAML para o servidor PHP CLI.</td></tr>
+              <tr><td><code>APP_NAME</code>, <code>APP_ENV</code>, <code>APP_KEY</code>, <code>APP_DEBUG</code>, <code>APP_URL</code></td><td>Laravel</td><td>Identidade, ambiente, chave de aplicação, modo debug e URL-base. Preserve a chave APP_KEY ao manter dados criptografados.</td></tr>
+              <tr><td><code>DB_CONNECTION</code>, <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_DATABASE</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code></td><td>Laravel</td><td>Conexão de runtime da aplicação. No compose, o host do serviço de banco é <code>db</code>; o database inicial é <code>estudos</code>.</td></tr>
+              <tr><td><code>DB_URL</code>, <code>DB_SOCKET</code>, <code>DB_CHARSET</code>, <code>DB_COLLATION</code>, <code>DB_TIMEZONE</code></td><td>Laravel</td><td>Opções adicionais reconhecidas por <code>config/database.php</code>, quando aplicáveis.</td></tr>
+              <tr><td><code>QUEUE_CONNECTION</code>, <code>DB_QUEUE_CONNECTION</code>, <code>DB_QUEUE_TABLE</code>, <code>DB_QUEUE</code>, <code>DB_QUEUE_RETRY_AFTER</code>, <code>QUEUE_FAILED_DRIVER</code></td><td>Laravel / worker</td><td>Selecionam o driver e opções da fila. Compose executa worker com connection database e filas whatsapp/default.</td></tr>
+              <tr><td><code>SANCTUM_STATEFUL_DOMAINS</code>, <code>SANCTUM_EXPIRATION_MINUTES</code>, <code>SANCTUM_TOKEN_PREFIX</code></td><td>Laravel Sanctum</td><td>Domínios stateful e parâmetros/expiração de tokens lidos pela configuração Sanctum.</td></tr>
+              <tr><td><code>EVOLUTION_API_URL</code></td><td>Backend Laravel</td><td>URL-base consumida pelo adapter HTTP; em Docker, a rede interna usa <code>http://evolution-api:8080</code>.</td></tr>
+              <tr><td><code>GOOGLE_MAPS_API_KEY</code>, <code>EMPRESA_LAT</code>, <code>EMPRESA_LNG</code></td><td>Backend</td><td>Google Directions e coordenadas usadas por geocodificação/roteamento.</td></tr>
+              <tr><td><code>VAPID_PUBLIC_KEY</code>, <code>VAPID_PRIVATE_KEY</code>, <code>VAPID_SUBJECT</code></td><td>Backend / Web Push</td><td>Configuração de assinatura e envio de notificações push.</td></tr>
+              <tr><td><code>ASAAS_ENV</code>, <code>ASAAS_API_KEY</code>, <code>ASAAS_WEBHOOK_TOKEN</code>, <code>ASAAS_SUCCESS_URL</code>, <code>ASAAS_CA_BUNDLE</code></td><td>Backend Laravel</td><td>Ambiente que seleciona sandbox/produção, autenticação do gateway e do webhook, URL de sucesso do checkout e CA TLS opcional.</td></tr>
+              <tr><td><code>EVOLUTION_WEBHOOK_URL</code></td><td>Backend Laravel</td><td>URL opcional enviada ao configurar webhook da Evolution API.</td></tr>
+              <tr><td><code>VITE_API_BASE</code></td><td>Frontend e motoboy</td><td>Substitui a URL-base padrão da API no cliente.</td></tr>
+              <tr><td><code>VITE_PUBLIC_APP_URL</code></td><td>Frontend</td><td>URL pública usada por páginas específicas quando configurada.</td></tr>
+              <tr><td><code>VITE_USE_HTTPS</code></td><td>Vite frontend e motoboy</td><td>Habilita HTTPS de desenvolvimento quando certificados locais estão disponíveis.</td></tr>
+              <tr><td><code>VITE_GOOGLE_MAPS_API_KEY</code>, <code>VITE_EMPRESA_LAT</code>, <code>VITE_EMPRESA_LNG</code></td><td>Motoboy</td><td>Chave do Maps/Routes e coordenadas da loja para o app web.</td></tr>
+              <tr><td><code>VITE_APP_NAME</code></td><td>Frontend/Laravel Vite</td><td>Nome de app usado por configuração do Laravel Vite.</td></tr>
+              <tr><td><code>POS_VENDA_DELAY_MINUTES</code></td><td>Backend Laravel</td><td>Delay da fila de pesquisa de pós-venda; o código possui default, embora o nome não apareça no template base.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">Referências de nomes: <a href="../.env.example">.env.example</a>, <a href="../backend/.env.docker.example">backend/.env.docker.example</a>, <a href="../backend/.env.testing.docker.example">backend/.env.testing.docker.example</a>, <a href="../backend/.env.example">backend/.env.example</a>, <a href="../motoboy/.env.example">motoboy/.env.example</a>, <a href="../backend/config/app.php">config/app.php</a>, <a href="../backend/config/database.php">config/database.php</a>, <a href="../backend/config/queue.php">config/queue.php</a>, <a href="../backend/config/sanctum.php">config/sanctum.php</a>, <a href="../backend/config/services.php">config/services.php</a>. Não há <code>frontend/.env.example</code>; as variáveis Vite são lidas pelo código/configuração.</p>
+
+        <h2>Banco de dados</h2>
+        <p>No compose raiz, MariaDB 11 publica a porta 3306, cria o database <code>estudos</code> e executa SQL de <code>backend/docker/mysql-init/</code> na primeira inicialização. A aplicação aguarda healthcheck do banco. O volume Docker <code>db_data</code> mantém dados entre reinicializações comuns dos containers.</p>
+        <p>O schema inicial não é idêntico a todas as migrations posteriores: algumas migrations adicionam tabelas e outras evoluem tabelas existentes. Consulte <a href="./banco-de-dados.html">Banco de dados</a> antes de preparar um ambiente novo ou depurar drift.</p>
+        <span class="code-label">PowerShell · raiz do projeto</span>
+        <pre><code>docker compose up -d
+docker exec restaurante_app php artisan migrate:status</code></pre>
+        <p>Aplicar migrations altera schema; faça backup antes em ambientes com dados. Não use <code>migrate:fresh</code> em produção.</p>
+
+        <h2>Subir o sistema com Docker</h2>
+        <p>O comando de desenvolvimento na raiz executa <code>docker compose up -d</code> e inicia <code>frontend/scripts/dev.js</code>, que coordena o painel e o app do motoboy. Os scripts Vite/proxy dão acesso ao backend. Verifique as portas caso já estejam ocupadas.</p>
+        <span class="code-label">PowerShell · raiz do projeto</span>
+        <pre><code>npm run dev</code></pre>
+        <p>Comandos de infraestrutura separados:</p>
+        <pre><code>npm run docker:up
+npm run docker:down</code></pre>
+        <p>Serviços definidos no compose:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Serviço</th><th>Porta publicada</th><th>Função</th></tr></thead>
+            <tbody>
+              <tr><td><code>db</code></td><td>3306</td><td>MariaDB do Laravel.</td></tr>
+              <tr><td><code>app</code></td><td>8000</td><td>Servidor HTTP Laravel.</td></tr>
+              <tr><td><code>queue</code></td><td>—</td><td>Worker de filas WhatsApp e default.</td></tr>
+              <tr><td><code>evolution-postgres</code></td><td>—</td><td>Persistência da Evolution API.</td></tr>
+              <tr><td><code>evolution-redis</code></td><td>—</td><td>Cache/Redis da Evolution API.</td></tr>
+              <tr><td><code>evolution-api</code></td><td>8080</td><td>API WhatsApp incluída.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>O volume de <code>backend/</code> é montado no app, mas <code>vendor</code>, <code>storage</code> e <code>bootstrap/cache</code> usam volumes próprios Docker por desempenho em bind mount no Windows/WSL2. O compose monta especificamente <code>.env.docker</code> como <code>/var/www/html/.env</code>.</p>
+
+        <h2>Execução separada do backend e frontend</h2>
+        <p>Para execução manual sem o compose, configure o Laravel para apontar ao banco disponível e execute migrations apenas após conferir o destino:</p>
+        <span class="code-label">PowerShell · diretório backend</span>
+        <pre><code>Set-Location backend
+php artisan migrate
+php artisan serve --host=127.0.0.1 --port=8000</code></pre>
+        <p>O requisito registrado no documento de produto também permite servidor PHP embutido a partir de <code>backend/</code>:</p>
+        <pre><code>C:\xampp\php\php.exe -S localhost:8000 -t public</code></pre>
+        <p>Frontend:</p>
+        <pre><code>npm --prefix frontend run dev
+npm --prefix motoboy run dev</code></pre>
+        <p>Proxy Vite encaminha API para a porta 8000 em desenvolvimento. Os dois aplicativos têm scripts de build; o root agrega-os:</p>
+        <pre><code>npm run build:all</code></pre>
+        <p>O script <code>npm run pwa</code> compila frontend/motoboy e inicia previews. O frontend registra service worker apenas em produção; configuração de HTTPS do motoboy ajuda o uso da câmera em celular/rede local.</p>
+
+        <h2>HTTPS local, câmera e túnel</h2>
+        <p>O app motoboy usa scanner QR com câmera do navegador. Em acesso por endereço de rede local, o navegador exige contexto seguro para <code>getUserMedia</code>; a configuração Vite prevê HTTPS com certificados locais. Sem isso, o código permite fallback de entrada manual. Arquivos de chave/certificado não devem ser incluídos no repositório.</p>
+        <p>Há script <code>npm run dev:online</code> com ngrok para expor o frontend de desenvolvimento; não o use em ambiente com dados ou credenciais reais sem controlar acesso, URL pública, configuração de webhook e HTTPS.</p>
+
+        <h2>Testes e checagens</h2>
+        <span class="code-label">PowerShell · raiz do projeto</span>
+        <pre><code>docker exec restaurante_app php artisan test
+npm --prefix frontend run build
+npm --prefix motoboy run build</code></pre>
+        <p>O conjunto PHP está em <code>backend/tests/Feature</code> e <code>backend/tests/Unit</code>. A compilação frontend chama <code>tsc</code> antes do Vite no script configurado. A execução real depende de dependências instaladas e do ambiente descrito.</p>
+
+        <h2>Operação e manutenção</h2>
+        <ul>
+          <li>Use <code>docker compose ps</code> e logs direcionados ao serviço para diagnosticar inicialização de banco, backend, worker ou Evolution.</li>
+          <li>Confirme o banco ativo e o estado das migrations com <code>php artisan migrate:status</code> antes de alterar schema.</li>
+          <li>Worker deve estar ativo para processamento de jobs de pós-venda. O serviço de fila usa database e filas <code>whatsapp,default</code>.</li>
+          <li>Inclua no plano de backup o banco e arquivos privados do Laravel em <code>storage/app/private/fiscal</code>. A integração fiscal usa XML local.</li>
+          <li>Não registre nem compartilhe tokens, APP_KEY, senhas, chaves Asaas/Google/Evolution ou dumps com dados pessoais.</li>
+          <li>Faça deploy coordenado da API e do frontend quando o contrato de endpoint mudar; teste em ambiente de homologação antes de produção.</li>
+        </ul>
+
+        <h2>Limites e premissas operacionais</h2>
+        <p>Os comandos e serviços desta página descrevem a configuração versionada; não atestam que Docker, chaves externas, banco, DNS, certificados ou filas estejam prontos na máquina de destino. Em uma instalação nova, revise os arquivos <code>.env.example</code>, crie secrets locais e confirme os endereços entre containers. O túnel ngrok não é substituto de implantação pública segura.</p>
+        <footer class="page-footer">Fontes: <a href="../package.json">package.json</a>, <a href="../docker-compose.yml">docker-compose.yml</a>, <a href="../backend/CLAUDE.md">backend/CLAUDE.md</a> e os arquivos <code>.env.example</code> vinculados acima.</footer>
+      </main>
+      <aside class="toc" data-toc aria-label="Índice da página"><h2>Nesta página</h2></aside>
+    </div>
+  </div>
+</body>
+</html>

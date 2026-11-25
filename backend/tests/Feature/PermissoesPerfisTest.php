@@ -162,10 +162,18 @@ class PermissoesPerfisTest extends TestCase
     public function test_dashboard_do_atendimento_retorna_apenas_dados_operacionais(): void
     {
         $headers = $this->headers($this->usuario('ATENDENTE'));
+        $consultasUsuariosPorPerfil = 0;
+        DB::listen(function ($query) use (&$consultasUsuariosPorPerfil) {
+            if (str_contains($query->sql, 'select * from "usuario" where "perfil" in')) {
+                $consultasUsuariosPorPerfil++;
+            }
+        });
+
         $response = $this->getJson('/api/admin/dashboard', $headers)->assertOk()
             ->assertJsonStructure(['kitchenData', 'tablesData', 'deliveryData']);
 
         $this->assertSame(['kitchenData', 'tablesData', 'deliveryData'], array_keys($response->json()));
+        $this->assertSame(0, $consultasUsuariosPorPerfil);
     }
 
     public function test_admin_e_gerente_tambem_podem_entrar_no_aplicativo_de_entregas(): void

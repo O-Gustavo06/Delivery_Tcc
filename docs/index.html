@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Referência técnica e funcional do sistema Delivery TCC.">
+  <title>Documentação | Delivery TCC</title>
+  <link rel="stylesheet" href="./documentacao.css">
+  <script src="./documentacao.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Navegação da documentação">
+    <a class="brand" href="./index.html">Delivery TCC<small>Documentação do sistema</small></a>
+    <div class="nav-label">Visão do produto</div>
+    <nav>
+      <a href="./index.html">Início e escopo</a>
+      <a href="./funcionalidades.html">Funcionalidades</a>
+      <a href="./fluxos-regras.html">Fluxos e regras</a>
+    </nav>
+    <div class="nav-label">Referência técnica</div>
+    <nav>
+      <a href="./documentacao-tecnica.html">Arquitetura e código</a>
+      <a href="./apis-integracoes.html">APIs e integrações</a>
+      <a href="./curls.html">Requisições HTTP / cURL</a>
+      <a href="./banco-de-dados.html">Banco de dados</a>
+      <a href="./instalacao-configuracao.html">Instalação e manutenção</a>
+    </nav>
+    <p class="sidebar-note">Referência derivada do código e da configuração presentes neste repositório.</p>
+  </aside>
+  <div class="site">
+    <header class="topbar">
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Abrir menu">Menu</button>
+      <span class="topbar-label">Manual técnico e funcional</span>
+      <span class="topbar-meta">Delivery TCC</span>
+    </header>
+    <div class="page-layout">
+      <main>
+        <p class="eyebrow">Documentação do projeto</p>
+        <h1>Delivery TCC</h1>
+        <p class="lead">Referência de funcionamento, arquitetura, integrações, dados e operação do sistema de pedidos e entregas para restaurante.</p>
+        <div class="meta-line">
+          <span>Escopo: repositório atual</span>
+          <span>Idioma: português</span>
+          <span>Leitura: código e configuração estáticos</span>
+        </div>
+
+        <h2>Como usar esta documentação</h2>
+        <p>As páginas são HTML independentes e compartilham a mesma navegação, folha de estilos e índice de conteúdo gerado para cada página. Os caminhos e linhas citados apontam para as evidências do repositório; a navegação até o código pressupõe que a documentação seja aberta dentro de uma cópia local do projeto.</p>
+        <p>“Implementado” significa que existe código de interface, rota, serviço ou persistência que sustenta o comportamento descrito. Isso não afirma que serviços externos estejam disponíveis ou que todos os fluxos tenham sido executados em produção.</p>
+
+        <h2>Mapa da documentação</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Página</th><th>Conteúdo principal</th><th>Leitor</th></tr></thead>
+            <tbody>
+              <tr><td><a href="./funcionalidades.html">Funcionalidades</a></td><td>Capacidades implementadas, perfis, limites e distinção entre código e planejamento.</td><td>Produto, suporte e operação</td></tr>
+              <tr><td><a href="./fluxos-regras.html">Fluxos e regras</a></td><td>Pedido, mesa, pagamento, entrega, estoque, WhatsApp e fiscal.</td><td>Analistas e suporte</td></tr>
+              <tr><td><a href="./documentacao-tecnica.html">Arquitetura e código</a></td><td>Aplicações, pastas, componentes, autenticação e organização do backend.</td><td>Desenvolvimento</td></tr>
+              <tr><td><a href="./apis-integracoes.html">APIs e integrações</a></td><td>Rotas do sistema, serviços externos, autenticação, payloads e webhooks.</td><td>Desenvolvimento e integração</td></tr>
+              <tr><td><a href="./curls.html">Requisições HTTP / cURL</a></td><td>Varredura de chamadas HTTP e exemplos reproduzíveis com valores seguros.</td><td>Desenvolvimento e suporte</td></tr>
+              <tr><td><a href="./banco-de-dados.html">Banco de dados</a></td><td>Tabelas, colunas, chaves e limites de confirmação do schema.</td><td>Desenvolvimento e dados</td></tr>
+              <tr><td><a href="./instalacao-configuracao.html">Instalação e manutenção</a></td><td>Pré-requisitos, Docker, execução, configurações e comandos.</td><td>Desenvolvimento e infraestrutura</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Visão rápida</h2>
+        <p>O repositório reúne um backend Laravel em <code>backend/</code>, um painel e experiência pública React/Vite em <code>frontend/</code>, uma aplicação React/Vite para entregadores em <code>motoboy/</code> e a Evolution API em <code>evolution-api/</code>. A composição Docker da raiz também define MariaDB, PostgreSQL, Redis e um worker de fila.</p>
+        <p>O backend expõe uma API REST sob <code>/api</code>, usa tokens Bearer do Laravel Sanctum e implementa módulos de autenticação, pedidos, mesa, administração, entrega, estoque, pagamento, pós-venda, fiscal e WhatsApp. O frontend e o app do entregador consomem essa API; o app do entregador também usa recursos do navegador e serviços do Google Maps quando configurados.</p>
+
+        <h2>Estado e limites da análise</h2>
+        <div class="callout">
+          <strong>Não confundir documentação de produto com implementação.</strong>
+          <p><code>delivery.md</code> descreve capacidades desejadas para alguns módulos. A existência de um item nesse arquivo não é prova de que ele esteja implementado. As páginas seguintes classificam o que foi encontrado em código, o que é apenas descrito como planejamento e o que não pôde ser confirmado.</p>
+        </div>
+        <ul>
+          <li>A estrutura do banco é derivada das migrations e arquivos SQL encontrados; isso não comprova que todas as migrations estejam aplicadas ao banco em execução.</li>
+          <li>As integrações foram identificadas pela configuração e pelo código cliente. Não foram utilizadas credenciais nem chamadas a serviços externos nesta análise.</li>
+          <li>Os valores de credenciais nos exemplos são placeholders. Arquivos locais de ambiente não são fonte de valores publicados.</li>
+          <li>A Evolution API incluída em <code>evolution-api/</code> é um componente separado; a documentação detalha a integração própria do Delivery TCC, não todo o código upstream.</li>
+        </ul>
+
+        <h2>Fontes centrais</h2>
+        <ul>
+          <li><a href="../backend/routes/api.php">backend/routes/api.php</a> — rotas REST.</li>
+          <li><a href="../backend/bootstrap/app.php">backend/bootstrap/app.php</a> — bootstrap e aliases de middleware.</li>
+          <li><a href="../frontend/src/App.jsx">frontend/src/App.jsx</a> — navegação, autenticação e chamadas do painel.</li>
+          <li><a href="../motoboy/src/api.js">motoboy/src/api.js</a> — cliente HTTP do aplicativo do entregador.</li>
+          <li><a href="../docker-compose.yml">docker-compose.yml</a> — infraestrutura local em containers.</li>
+          <li><a href="../Codigodobanco.md">Codigodobanco.md</a> — snapshot SQL de referência; deve ser cotejado com as migrations atuais.</li>
+        </ul>
+        <footer class="page-footer">Delivery TCC · Documentação técnica e funcional · Consulte as páginas por módulo.</footer>
+      </main>
+      <aside class="toc" data-toc aria-label="Índice da página"><h2>Nesta página</h2></aside>
+    </div>
+  </div>
+</body>
+</html>

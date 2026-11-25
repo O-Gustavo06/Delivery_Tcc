@@ -15,6 +15,7 @@ class WhatsappMensagem extends Model
     protected $fillable = [
         'id_whatsapp_instancia',
         'id_cliente',
+        'id_pedido',
         'id_pos_venda',
         'direcao',
         'telefone',

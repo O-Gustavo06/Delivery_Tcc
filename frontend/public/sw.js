@@ -1,5 +1,5 @@
 const CACHE_NAME = 'restaurante-shell-v2'
-const APP_SHELL = ['/', '/favicon.png', '/manifest.webmanifest']
+const APP_SHELL = ['/', '/login', '/favicon.png', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

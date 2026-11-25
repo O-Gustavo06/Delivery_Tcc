@@ -83,11 +83,25 @@ html.cp-pagina body { background: #000; overscroll-behavior-y: none; }
   display: grid; justify-items: center; text-align: center; border-bottom: 1px solid var(--line);
 }
 .cp-hero-texto h1 {
-  font-size: clamp(2.7rem, 13vw, 3.9rem); line-height: .98; letter-spacing: -.01em;
+  font-size: clamp(2.7rem, 13vw, 4.6rem); line-height: 1.04; letter-spacing: -.01em;
   font-weight: 300;
 }
 .cp-hero-texto p { color: #d2cec7; margin: 14px 0 22px; letter-spacing: .04em; }
 .cp-hero-texto .cp-botao { width: 100%; max-width: 420px; }
+.cp-palavra-animada { display: inline-block; white-space: nowrap; }
+.cp-letra { display: inline-block; }
+.cp-hero-titulo.cp-visivel .cp-letra {
+  animation: cp-letra-entrada .65s cubic-bezier(.2,.8,.2,1) both;
+  animation-delay: calc(var(--indice) * 55ms);
+}
+.cp-texto-acessivel {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+@keyframes cp-letra-entrada {
+  from { opacity: 0; transform: translateY(.24em) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 
 /* foto ausente: quadro escuro com a inicial do prato */
 .cp-sem-foto {
@@ -284,8 +298,13 @@ html.cp-pagina body { background: #000; overscroll-behavior-y: none; }
   .cp-modal { justify-content: center; }
   .cp-painel { max-width: 480px; }
 }
+@media (max-width: 380px) {
+  .cp-item-media { width: 78px; height: 100px; }
+  .cp-item h3, .cp-painel h2 { overflow-wrap: anywhere; }
+}
 @media (prefers-reduced-motion: reduce) {
   html.cp-pagina { scroll-behavior: auto; }
   .cp-painel { animation: none; }
   .cp-rev { opacity: 1; transform: none; transition: none; }
+  .cp-hero-titulo.cp-visivel .cp-letra { animation: none; }
 }
