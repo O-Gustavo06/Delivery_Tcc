@@ -77,20 +77,13 @@ function ComandasPendentes({ comandas, onConfirmar }) {
 
 const emptyFaixa = () => ({ ate_km: '', valor: '' })
 
-function ConfiguracaoPix({ empresa, onSalvar }) {
-  const [chavePix, setChavePix] = useState('')
-  const [salvando, setSalvando] = useState(false)
-  const [status, setStatus] = useState('')
+function ConfiguracaoEmpresa({ empresa, onSalvar }) {
   const [alternandoAberto, setAlternandoAberto] = useState(false)
 
   const [taxaPadrao, setTaxaPadrao] = useState('8')
   const [faixas, setFaixas] = useState([])
   const [salvandoTaxas, setSalvandoTaxas] = useState(false)
   const [statusTaxas, setStatusTaxas] = useState('')
-
-  useEffect(() => {
-    setChavePix(empresa?.chave_pix || '')
-  }, [empresa?.chave_pix])
 
   useEffect(() => {
     setTaxaPadrao(String(empresa?.config_taxas_km?.taxa_padrao ?? '8'))
@@ -101,14 +94,6 @@ function ConfiguracaoPix({ empresa, onSalvar }) {
       })),
     )
   }, [empresa?.config_taxas_km])
-
-  const handleSalvar = async () => {
-    setSalvando(true)
-    setStatus('')
-    const result = await onSalvar({ chave_pix: chavePix.trim() || null })
-    setStatus(result.ok ? 'Chave Pix salva.' : result.message)
-    setSalvando(false)
-  }
 
   const updateFaixa = (index, field, value) => {
     setFaixas((prev) => prev.map((faixa, i) => (i === index ? { ...faixa, [field]: value } : faixa)))
@@ -163,28 +148,6 @@ function ConfiguracaoPix({ empresa, onSalvar }) {
         >
           {alternandoAberto ? 'Salvando...' : aberto ? 'Aberto — clique pra fechar' : 'Fechado — clique pra abrir'}
         </button>
-      </div>
-
-      <div className="section-head" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 4 }}>
-        <div>
-          <h2>Chave Pix da empresa</h2>
-          <p>Mostrada pro cliente quando ele fecha a mesa escolhendo Pix.</p>
-        </div>
-      </div>
-      <div className="filter-group" style={{ maxWidth: 420 }}>
-        <label>Chave Pix</label>
-        <input
-          type="text"
-          placeholder="email, telefone, CPF/CNPJ ou chave aleatoria"
-          value={chavePix}
-          onChange={(event) => setChavePix(event.target.value)}
-        />
-      </div>
-      <div className="filter-actions" style={{ justifyContent: 'flex-start', gap: 10, alignItems: 'center' }}>
-        <button className="btn btn-primary" type="button" onClick={handleSalvar} disabled={salvando}>
-          {salvando ? 'Salvando...' : 'Salvar'}
-        </button>
-        {status && <small style={{ color: 'var(--muted)' }}>{status}</small>}
       </div>
 
       <div className="section-head" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 4 }}>
@@ -754,7 +717,7 @@ export default function Mesas({
 
       <div className="no-print" style={{ display: 'grid', gap: 20 }}>
         {onConfirmarPagamento && <ComandasPendentes comandas={comandasPendentes} onConfirmar={onConfirmarPagamento} />}
-        {onUpdateEmpresa && <ConfiguracaoPix empresa={empresa} onSalvar={onUpdateEmpresa} />}
+        {onUpdateEmpresa && <ConfiguracaoEmpresa empresa={empresa} onSalvar={onUpdateEmpresa} />}
       </div>
 
       <QrCodesMesas areas={tablesData.areas} />
