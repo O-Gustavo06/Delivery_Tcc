@@ -10,6 +10,8 @@ const API_BASE = resolveApiBase()
 const SESSION_KEY = 'pedido_online_sessao'
 const DRAFT_KEY = 'pedido_online_dados'
 const IDEMPOTENCY_KEY = 'pedido_online_chave_idempotencia'
+const PIX_ESTATICO_PAYLOAD = '00020126580014BR.GOV.BCB.PIX0136b718cd30-4ca8-489f-8bdf-1c04c6ee304f5204000053039865802BR5923Gustavo Lima dos Santos6009SAO PAULO62140510RBh80TOaoT630481F0'
+const PIX_ESTATICO_TEMPO_EXIBICAO_MS = 30000
 const TAXA_ENTREGA_FALLBACK = 8
 const PEDIDO_MINIMO = 20
 
@@ -156,7 +158,7 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
     }
   })
   const [tipoEntrega, setTipoEntrega] = useState('delivery')
-  const [formaPagamento, setFormaPagamento] = useState('pix')
+  const [formaPagamento, setFormaPagamento] = useState('pix_estatico')
   const [consentimentoWhatsapp, setConsentimentoWhatsapp] = useState(false)
   const [cpfCnpj, setCpfCnpj] = useState('')
   const [email, setEmail] = useState('')
@@ -220,6 +222,7 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
       return null
     }
   })
+  const [pixEstaticoVisivel, setPixEstaticoVisivel] = useState(false)
   const [statusPedido, setStatusPedido] = useState(null)
   const [notaAvaliacao, setNotaAvaliacao] = useState(0)
   const [comentarioAvaliacao, setComentarioAvaliacao] = useState('')
@@ -229,6 +232,24 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   )
   const [ativandoNotificacao, setAtivandoNotificacao] = useState(false)
+
+  useEffect(() => {
+    if (pedidoAtivo?.paymentMethod !== 'pix_estatico') {
+      setPixEstaticoVisivel(false)
+      return undefined
+    }
+
+    const expiracao = Number(pedidoAtivo.pixStaticExpiresAt)
+    const tempoRestante = expiracao - Date.now()
+    if (!Number.isFinite(expiracao) || tempoRestante <= 0) {
+      setPixEstaticoVisivel(false)
+      return undefined
+    }
+
+    setPixEstaticoVisivel(true)
+    const timer = window.setTimeout(() => setPixEstaticoVisivel(false), tempoRestante)
+    return () => window.clearTimeout(timer)
+  }, [pedidoAtivo?.codigoQr, pedidoAtivo?.paymentMethod, pedidoAtivo?.pixStaticExpiresAt])
 
   const carregarCardapio = useCallback(async () => {
     try {
@@ -412,7 +433,9 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
   }
 
   const copiarPix = async () => {
-    const payload = statusPedido?.payment?.pix?.payload
+    const payload = pedidoAtivo?.paymentMethod === 'pix_estatico'
+      ? PIX_ESTATICO_PAYLOAD
+      : statusPedido?.payment?.pix?.payload
     if (!payload) {
       setErroCopiarPix('O código Pix não está disponível.')
       return
@@ -513,6 +536,10 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
         numero: payload.number,
         deliveryNumber: payload.delivery_number,
         tipoEntrega: payload.tipo_entrega,
+        paymentMethod: formaPagamento,
+        ...(formaPagamento === 'pix_estatico'
+          ? { pixStaticExpiresAt: Date.now() + PIX_ESTATICO_TEMPO_EXIBICAO_MS }
+          : {}),
       }
       window.localStorage.setItem(SESSION_KEY, JSON.stringify(novoPedidoAtivo))
       setPedidoAtivo(novoPedidoAtivo)
@@ -682,7 +709,8 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
             </p>
           )}
           {statusPedido.payment_message && <p role="status">{statusPedido.payment_message}</p>}
-          {statusPedido.payment?.method === 'pix'
+          {pedidoAtivo.paymentMethod !== 'pix_estatico'
+            && statusPedido.payment?.method === 'pix'
             && statusPedido.payment.status === 'PENDENTE'
             && !statusPedido.payment.pix?.payload && (
               <p role="status">Estamos atualizando os dados do Pix. Esta tela consulta o pagamento automaticamente.</p>
@@ -704,6 +732,30 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
                 ref={pixPayloadRef}
                 readOnly
                 value={statusPedido.payment.pix.payload}
+                rows={3}
+                aria-label="Pix copia e cola"
+              />
+              <button
+                className="menu-finalizar-pro"
+                type="button"
+                onClick={copiarPix}
+              >
+                {pixCopiado ? 'Pix copiado!' : 'Copiar Pix copia e cola'}
+              </button>
+              {erroCopiarPix && <small role="alert" style={{ color: 'var(--danger)' }}>{erroCopiarPix}</small>}
+            </div>
+          )}
+          {pedidoAtivo.paymentMethod === 'pix_estatico'
+            && pixEstaticoVisivel
+            && statusPedido.payment?.status !== 'APROVADO' && (
+            <div className="menu-pagamento-online">
+              <h3>Pagamento Pix</h3>
+              <p>O QR Code e o código Pix ficam disponíveis por 30 segundos. Envie o comprovante ao restaurante para confirmação.</p>
+              <img src="/Pagamento.png" alt="QR Code para pagamento Pix" width={220} height={220} />
+              <textarea
+                ref={pixPayloadRef}
+                readOnly
+                value={PIX_ESTATICO_PAYLOAD}
                 rows={3}
                 aria-label="Pix copia e cola"
               />
@@ -1057,7 +1109,8 @@ export default function CardapioPublico({ theme, onToggleTheme }) {
             )}
             <label className="menu-checkout-label" htmlFor="pagamentoPedido">Forma de pagamento</label>
             <select id="pagamentoPedido" aria-label="Forma de pagamento" value={formaPagamento} onChange={(event) => setFormaPagamento(event.target.value)}>
-              <option value="pix">Pix</option>
+              <option value="pix_estatico">Pix</option>
+              <option value="pix">Pix online</option>
               <option value="cartao">Cartão (na entrega)</option>
               <option value="cartao_online">Cartão online</option>
               <option value="dinheiro">Dinheiro</option>

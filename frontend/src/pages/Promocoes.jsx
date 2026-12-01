@@ -366,7 +366,7 @@ export default function Promocoes({ onFetchPromocoes, onFetchProdutos, onFetchCa
               <article className="promo-list-card" key={promocao.id}>
                 <div className="promo-card-main">
                   <div className="promo-card-title">
-                    <span className={`promo-kind ${promocao.tipo === 'cupom' ? 'promo-kind-coupon' : ''}`}>
+                    <span className="promo-kind">
                       {promocao.tipo === 'cupom' ? 'Cupom' : 'Desconto'}
                     </span>
                     <span className={`promo-status promo-status-${promocao.status}`}>{promocao.status}</span>

@@ -279,9 +279,9 @@
   font-weight: 750;
 }
 
-.promo-kind-coupon {
-  background: rgba(109, 91, 255, .12);
-  color: #7668f3;
+.promo-kind {
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
 }
 
 .promo-status {

@@ -37,6 +37,7 @@ class PedidoOnlineController extends Controller
 {
     private const FRONT_TO_DB_PAYMENT = [
         'pix' => 'PIX',
+        'pix_estatico' => 'PIX',
         'cartao' => 'CARTAO',
         'cartao_online' => 'CARTAO',
         'dinheiro' => 'DINHEIRO',
@@ -162,7 +163,7 @@ class PedidoOnlineController extends Controller
             'cidade' => ['nullable', 'string', 'max:100'],
             'uf' => ['nullable', 'string', 'max:2'],
             'endereco' => ['required_if:tipo_entrega,delivery', 'nullable', 'string', 'max:255'],
-            'payment_method' => ['required', 'string', 'in:pix,cartao,cartao_online,dinheiro'],
+            'payment_method' => ['required', 'string', 'in:pix,pix_estatico,cartao,cartao_online,dinheiro'],
             'consentimento_whatsapp' => ['sometimes', 'boolean'],
             'cpf_cnpj' => ['required_if:payment_method,pix,cartao_online', 'nullable', 'string', 'max:18'],
             'email' => ['nullable', 'email', 'max:150'],

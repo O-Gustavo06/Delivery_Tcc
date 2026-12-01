@@ -48,6 +48,34 @@ class PedidoOnlineTest extends TestCase
         $response->assertOk()->assertJsonPath('produtos.0.nome', 'Pizza Teste');
     }
 
+    public function test_pix_estatico_cria_pagamento_pix_sem_exigir_documento_ou_chamar_gateway(): void
+    {
+        $empresa = $this->criarEmpresa();
+        $categoria = $this->criarCategoria($empresa);
+        $produto = $this->criarProduto($empresa, $categoria, ['vl_preco_base' => 25]);
+        config(['services.asaas.api_key' => 'test-key']);
+        Http::fake(['*' => Http::response([], 200)]);
+
+        $response = $this->postJson('/api/pedir', [
+            'nome' => 'Cliente Pix Estatico',
+            'telefone' => '11900002222',
+            'tipo_entrega' => 'retirada',
+            'payment_method' => 'pix_estatico',
+            'items' => [['id_produto' => $produto->id_produto, 'qty' => 1]],
+        ]);
+
+        $response->assertStatus(201);
+        $idPedido = \App\Models\Pedido::where('canal_origem', 'ONLINE')
+            ->where('telefone_contato', '11900002222')
+            ->value('id_pedido');
+        $this->assertDatabaseHas('pagamento', [
+            'id_pedido' => $idPedido,
+            'forma' => 'PIX',
+            'status' => 'PENDENTE',
+        ]);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'asaas'));
+    }
+
     public function test_criar_pedido_online_usa_preco_do_catalogo_e_comeca_numeracao_do_1(): void
     {
         $empresa = $this->criarEmpresa();
