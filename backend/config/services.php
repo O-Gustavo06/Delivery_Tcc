@@ -39,7 +39,8 @@ return [
         'key' => env('GOOGLE_MAPS_API_KEY')
     ],
     'empresa' => [
-        'lat' => env('EMPRESA_LAT'), 'lng' => env('EMPRESA_LNG')
+        'lat' => env('EMPRESA_LAT') ?: '-22.2347',
+        'lng' => env('EMPRESA_LNG') ?: '-49.9706',
     ],
     'vapid' => [
         'public_key' => env('VAPID_PUBLIC_KEY'),

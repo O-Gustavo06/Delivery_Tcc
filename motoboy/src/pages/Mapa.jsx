@@ -17,19 +17,6 @@ import {
 
 const ROUTE_COLOR = '#2563eb'
 
-function distanceMeters(a, b) {
-  const radians = (degrees) => (degrees * Math.PI) / 180
-  const lat1 = radians(a.lat)
-  const lat2 = radians(b.lat)
-  const deltaLat = lat2 - lat1
-  const deltaLng = radians(b.lng - a.lng)
-  const haversine =
-    Math.sin(deltaLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) ** 2
-
-  return 6371000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine))
-}
-
 function ensureMeMarker(gmaps, map, markerRef, position) {
   if (!markerRef.current) {
     markerRef.current = new gmaps.Marker({
@@ -55,11 +42,10 @@ export default function Mapa({ rota, loading }) {
   const canvasRef = useRef(null)
   const mapRef = useRef(null)
   const gmapsRef = useRef(null) // namespace google.maps
+  const origemMarkerRef = useRef(null)
   const meMarkerRef = useRef(null)
   const routeLayersRef = useRef([]) // polyline + marcadores das paradas
   const positionRef = useRef(null)
-  const routedPositionRef = useRef(null)
-  const routedAtRef = useRef(0)
 
   const [mapStatus, setMapStatus] = useState(MAPS_KEY ? 'loading' : 'no-key') // loading | ready | no-key | error
   const [mapError, setMapError] = useState('')
@@ -105,12 +91,19 @@ export default function Mapa({ rota, loading }) {
 
         gmapsRef.current = gmaps
         mapRef.current = new gmaps.Map(canvasRef.current, {
-          center: positionRef.current || CENTRO_PADRAO,
-          zoom: positionRef.current ? 16 : 13,
+          center: CENTRO_PADRAO,
+          zoom: 15,
           disableDefaultUI: true,
           zoomControl: true,
           gestureHandling: 'greedy',
           clickableIcons: false,
+        })
+        origemMarkerRef.current = new gmaps.Marker({
+          map: mapRef.current,
+          position: EMPRESA,
+          title: 'Ponto de partida - UNIMAR Marilia',
+          label: { text: 'U', color: '#ffffff', fontWeight: '700' },
+          zIndex: 998,
         })
         setMapStatus('ready')
       } catch (err) {
@@ -124,6 +117,8 @@ export default function Mapa({ rota, loading }) {
       cancelled = true
       offAuth()
       clearRouteLayers()
+      origemMarkerRef.current?.setMap(null)
+      origemMarkerRef.current = null
       meMarkerRef.current?.setMap(null)
       meMarkerRef.current = null
       mapRef.current = null
@@ -145,27 +140,14 @@ export default function Mapa({ rota, loading }) {
 
         const gmaps = gmapsRef.current
         const map = mapRef.current
-        if (gmaps && map) {
-          ensureMeMarker(gmaps, map, meMarkerRef, position)
-          const bounds = map.getBounds()
-          if (!bounds?.contains(position)) map.panTo(position)
-        }
-
-        if (
-          stops.length > 0 &&
-          routedPositionRef.current &&
-          Date.now() - routedAtRef.current >= 60000 &&
-          distanceMeters(routedPositionRef.current, position) >= 100
-        ) {
-          setNonce((value) => value + 1)
-        }
+        if (gmaps && map) ensureMeMarker(gmaps, map, meMarkerRef, position)
       },
       (err) => setGeoState(err.code === 1 ? 'denied' : 'unavailable'),
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
     )
 
     return () => navigator.geolocation.clearWatch(watchId)
-  }, [stops.length])
+  }, [])
 
   // Quando o mapa fica pronto depois do 1o GPS, cria a bolinha e centraliza.
   useEffect(() => {
@@ -176,10 +158,9 @@ export default function Mapa({ rota, loading }) {
   // Sem pedidos: so mostra o mapa centralizado no motoboy (ou na loja).
   useEffect(() => {
     if (mapStatus !== 'ready' || stops.length > 0 || !mapRef.current) return
-    const target = positionRef.current || CENTRO_PADRAO
-    mapRef.current.panTo(target)
-    mapRef.current.setZoom(positionRef.current ? 16 : 13)
-  }, [mapStatus, stops.length, geoState])
+    mapRef.current.panTo(CENTRO_PADRAO)
+    mapRef.current.setZoom(15)
+  }, [mapStatus, stops.length])
 
   // 3) Com pedidos: calcula e desenha a rota automaticamente.
   useEffect(() => {
@@ -192,29 +173,19 @@ export default function Mapa({ rota, loading }) {
       setRouteInfo(null)
       return undefined
     }
-    // Espera o 1o fix do GPS (ou a resposta de "negado") antes de escolher a origem.
-    if (geoState === 'pending') return undefined
-
     let cancelled = false
     ;(async () => {
       setRouting(true)
       try {
-        // Sem GPS, usa a loja como origem quando configurada; senao a 1a parada.
-        const origin = positionRef.current || EMPRESA
-        const result = await computeRoute(origin, stops)
+        const result = await computeRoute(EMPRESA, stops)
         if (cancelled) return
-        if (positionRef.current) {
-          routedPositionRef.current = { ...positionRef.current }
-          routedAtRef.current = Date.now()
-        }
 
         const gmaps = gmapsRef.current
         const map = mapRef.current
         if (!gmaps || !map) return
         if (!result) {
-          // 1 parada e sem GPS/loja: nao ha trecho pra tracar, so mostra o ponto.
           setRouteInfo(null)
-          setRouteError('Ligue o GPS pra tracar a rota ate a parada.')
+          setRouteError('Nao foi possivel gerar uma rota ate a parada.')
           const only = stops.filter(hasCoords)
           if (only.length) {
             const bounds = new gmaps.LatLngBounds()
@@ -264,7 +235,6 @@ export default function Mapa({ rota, loading }) {
 
         const bounds = new gmaps.LatLngBounds()
         path.forEach((point) => bounds.extend(point))
-        if (positionRef.current) bounds.extend(positionRef.current)
         map.fitBounds(bounds, 48)
 
         setRouteInfo({
@@ -286,8 +256,8 @@ export default function Mapa({ rota, loading }) {
     return () => {
       cancelled = true
     }
-    // geoState entra pra disparar quando o 1o GPS chega; stopsKey quando a rota muda.
-  }, [mapStatus, stopsKey, geoState === 'pending', nonce, clearRouteLayers]) // eslint-disable-line react-hooks/exhaustive-deps
+    // stopsKey atualiza a rota quando a lista ou a ordem das paradas muda.
+  }, [mapStatus, stopsKey, nonce, clearRouteLayers]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const recenter = () => {
     const map = mapRef.current
@@ -355,7 +325,7 @@ export default function Mapa({ rota, loading }) {
 
       {geoState === 'denied' && (
         <div className="notice notice-warning" role="status">
-          <span>Localizacao bloqueada. Libere a permissao de localizacao nas configuracoes do navegador e tente novamente.</span>
+          <span>Localizacao bloqueada. As rotas continuam partindo da UNIMAR Marilia; libere a permissao para mostrar sua posicao no mapa.</span>
           <button type="button" className="btn btn-light" onClick={requestLocation}>
             Tentar novamente
           </button>
@@ -363,7 +333,7 @@ export default function Mapa({ rota, loading }) {
       )}
       {geoState === 'unavailable' && (
         <div className="notice notice-warning" role="status">
-          <span>Nao consegui sua localizacao. O GPS precisa estar ativo e o acesso deve ser por HTTPS ou localhost.</span>
+          <span>Nao consegui sua localizacao. As rotas continuam partindo da UNIMAR Marilia; o GPS precisa estar ativo e o acesso deve ser por HTTPS ou localhost.</span>
           <button type="button" className="btn btn-light" onClick={requestLocation}>
             Tentar novamente
           </button>
@@ -371,7 +341,7 @@ export default function Mapa({ rota, loading }) {
       )}
       {geoState === 'pending' && (
         <div className="notice notice-warning" role="status">
-          Aguardando permissao e localizacao do dispositivo...
+          Obtendo a localizacao do entregador; as rotas ja partem da UNIMAR Marilia.
         </div>
       )}
 
@@ -424,7 +394,7 @@ export default function Mapa({ rota, loading }) {
 
           <div className="mapa-actions">
             <button type="button" className="btn btn-light" disabled={routing} onClick={() => setNonce((n) => n + 1)}>
-              Recalcular daqui
+              Recalcular rota
             </button>
             {nextStop && (
               <a className="btn btn-primary" href={navigationUrl(nextStop)} target="_blank" rel="noreferrer">

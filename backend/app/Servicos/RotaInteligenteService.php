@@ -165,32 +165,46 @@ class RotaInteligenteService
     private function otimizarNearestNeighbor($entregas): array
     {
         $restantes = $entregas->values()->all();
+        $atual = [
+            'lat' => (float) config('services.empresa.lat'),
+            'lng' => (float) config('services.empresa.lng'),
+        ];
         $ordem = [];
-
-        // Começa pela entrega mais próxima da loja (ou simplesmente a primeira da lista).
-        $atual = array_shift($restantes);
-        $ordem[] = $atual->id_entrega;
 
         while (!empty($restantes)) {
             usort($restantes, fn ($a, $b) =>
-                $this->distanciaHaversine($atual, $a) <=> $this->distanciaHaversine($atual, $b)
+                $this->distanciaHaversine(
+                    $atual['lat'],
+                    $atual['lng'],
+                    (float) $a->latitude_destino,
+                    (float) $a->longitude_destino,
+                ) <=> $this->distanciaHaversine(
+                    $atual['lat'],
+                    $atual['lng'],
+                    (float) $b->latitude_destino,
+                    (float) $b->longitude_destino,
+                )
             );
 
-            $atual = array_shift($restantes);
-            $ordem[] = $atual->id_entrega;
+            $proxima = array_shift($restantes);
+            $ordem[] = $proxima->id_entrega;
+            $atual = [
+                'lat' => (float) $proxima->latitude_destino,
+                'lng' => (float) $proxima->longitude_destino,
+            ];
         }
 
         return $ordem;
     }
 
-    private function distanciaHaversine(Entrega $a, Entrega $b): float
+    private function distanciaHaversine(float $lat1, float $lng1, float $lat2, float $lng2): float
     {
         $raioTerraKm = 6371;
 
-        $lat1 = deg2rad((float) $a->latitude_destino);
-        $lat2 = deg2rad((float) $b->latitude_destino);
+        $lat1 = deg2rad($lat1);
+        $lat2 = deg2rad($lat2);
         $deltaLat = $lat2 - $lat1;
-        $deltaLng = deg2rad((float) $b->longitude_destino - (float) $a->longitude_destino);
+        $deltaLng = deg2rad($lng2 - $lng1);
 
         $h = sin($deltaLat / 2) ** 2 + cos($lat1) * cos($lat2) * sin($deltaLng / 2) ** 2;
 

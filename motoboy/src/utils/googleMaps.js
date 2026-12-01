@@ -2,13 +2,14 @@
 // A chave vem de motoboy/.env.local -> VITE_GOOGLE_MAPS_API_KEY.
 export const MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''
 
-// Centro padrao enquanto o GPS nao responde (ou se o motoboy negar a permissao).
-// Configure VITE_EMPRESA_LAT / VITE_EMPRESA_LNG pra apontar pra loja; sem isso cai em Sao Paulo.
+// Ponto fixo de partida deste projeto: campus da UNIMAR em Marilia.
+// VITE_EMPRESA_LAT / VITE_EMPRESA_LNG podem sobrescrever o ponto em outra instalacao.
+const PONTO_PARTIDA_UNIMAR = { lat: -22.2347, lng: -49.9706 }
 const envLat = parseFloat(import.meta.env.VITE_EMPRESA_LAT)
 const envLng = parseFloat(import.meta.env.VITE_EMPRESA_LNG)
 export const EMPRESA =
-  Number.isFinite(envLat) && Number.isFinite(envLng) ? { lat: envLat, lng: envLng } : null
-export const CENTRO_PADRAO = EMPRESA || { lat: -23.55052, lng: -46.633308 }
+  Number.isFinite(envLat) && Number.isFinite(envLng) ? { lat: envLat, lng: envLng } : PONTO_PARTIDA_UNIMAR
+export const CENTRO_PADRAO = EMPRESA
 
 export class MapsError extends Error {
   constructor(code, message) {
